@@ -27,9 +27,13 @@ final class GestureController {
     func cancel() { machine.cancel() }
 
     private func tick() {
-        let relevant: NSEvent.ModifierFlags = [.command, .option, .control, .shift]
-        let required: NSEvent.ModifierFlags = chord == .commandOption ? [.command, .option] : [.control, .option]
-        let held = NSEvent.modifierFlags.intersection(relevant) == required
+        let flags = NSEvent.modifierFlags
+        var pressed = Set<GestureModifier>()
+        if flags.contains(.command) { pressed.insert(.command) }
+        if flags.contains(.option) { pressed.insert(.option) }
+        if flags.contains(.control) { pressed.insert(.control) }
+        if flags.contains(.shift) { pressed.insert(.shift) }
+        let held = pressed == chord.modifiers
         switch machine.update(chordPressed: held, pointer: NSEvent.mouseLocation) {
         case .none: break
         case .show: onShow?()

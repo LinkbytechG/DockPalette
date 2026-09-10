@@ -36,9 +36,44 @@ public enum ShortcutPreset: String, Codable, CaseIterable, Sendable {
     }
 }
 
+public enum GestureModifier: String, CaseIterable, Sendable {
+    case control = "Control", option = "Option", shift = "Shift", command = "Command"
+
+    public var symbol: String {
+        switch self {
+        case .control: return "⌃"
+        case .option: return "⌥"
+        case .shift: return "⇧"
+        case .command: return "⌘"
+        }
+    }
+}
+
 public enum GestureChord: String, Codable, CaseIterable, Sendable {
-    case commandOption, controlOption
-    public var title: String { self == .commandOption ? "⌘ + ⌥" : "⌃ + ⌥" }
+    case commandOption, controlOption, controlCommand, optionShift, commandShift, controlShift
+    case controlOptionCommand, optionShiftCommand, controlOptionShift, controlShiftCommand
+    case controlOptionShiftCommand
+
+    public var modifiers: Set<GestureModifier> {
+        switch self {
+        case .commandOption: return [.option, .command]
+        case .controlOption: return [.control, .option]
+        case .controlCommand: return [.control, .command]
+        case .optionShift: return [.option, .shift]
+        case .commandShift: return [.shift, .command]
+        case .controlShift: return [.control, .shift]
+        case .controlOptionCommand: return [.control, .option, .command]
+        case .optionShiftCommand: return [.option, .shift, .command]
+        case .controlOptionShift: return [.control, .option, .shift]
+        case .controlShiftCommand: return [.control, .shift, .command]
+        case .controlOptionShiftCommand: return [.control, .option, .shift, .command]
+        }
+    }
+
+    public var title: String {
+        let keys = GestureModifier.allCases.filter { modifiers.contains($0) }
+        return keys.map(\.rawValue).joined(separator: " + ") + "（" + keys.map(\.symbol).joined() + "）"
+    }
 }
 
 public enum GestureOpeningMode: String, Codable, CaseIterable, Sendable {
@@ -66,10 +101,11 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
     public var gestureEnabled = true
     public var gestureChord: GestureChord = .commandOption
     public var gestureOpeningMode: GestureOpeningMode = .click
+    public var columnCount = PaletteLayout.defaultColumns
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, items, followsDock, shortcut, gestureEnabled, gestureChord, gestureOpeningMode
+        case schemaVersion, items, followsDock, shortcut, gestureEnabled, gestureChord, gestureOpeningMode, columnCount
     }
 
     public init(from decoder: Decoder) throws {
@@ -82,5 +118,7 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
         gestureChord = try values.decode(GestureChord.self, forKey: .gestureChord)
         // 0.1.0 has no opening-mode key. Adopt the new default without replacing the user's list.
         gestureOpeningMode = try values.decodeIfPresent(GestureOpeningMode.self, forKey: .gestureOpeningMode) ?? .click
+        columnCount = PaletteLayout.clampedColumnCount(
+            try values.decodeIfPresent(Int.self, forKey: .columnCount) ?? PaletteLayout.defaultColumns)
     }
 }

@@ -93,6 +93,10 @@ final class ApplicationStore: ObservableObject {
     func setGestureEnabled(_ value: Bool) { configuration.gestureEnabled = value; persist() }
     func setGestureChord(_ value: GestureChord) { configuration.gestureChord = value; persist() }
     func setGestureOpeningMode(_ value: GestureOpeningMode) { configuration.gestureOpeningMode = value; persist() }
+    func setColumnCount(_ value: Int) {
+        configuration.columnCount = PaletteLayout.clampedColumnCount(value)
+        persist()
+    }
 
     func chooseApplications() {
         guard !configuration.followsDock else { return }

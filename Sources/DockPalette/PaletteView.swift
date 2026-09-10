@@ -22,7 +22,10 @@ struct PaletteView: View {
     @ObservedObject var store: ApplicationStore
     @ObservedObject var interaction: PaletteInteraction
     let openSettings: () -> Void
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: PaletteLayout.columns)
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 8),
+              count: PaletteLayout.clampedColumnCount(store.configuration.columnCount))
+    }
 
     var body: some View {
         VStack(spacing: 0) {

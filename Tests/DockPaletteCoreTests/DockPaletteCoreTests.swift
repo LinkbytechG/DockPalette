@@ -76,7 +76,7 @@ final class PaletteLayoutTests: XCTestCase {
         let screen = CGRect(x: 0, y: 0, width: 2000, height: 2000)
         let twenty = PaletteLayout.frame(itemCount: 20, pointer: .zero, visibleFrame: screen)
         let thirty = PaletteLayout.frame(itemCount: 30, pointer: .zero, visibleFrame: screen)
-        XCTAssertEqual(PaletteLayout.columns, 5)
+        XCTAssertEqual(PaletteLayout.defaultColumns, 5)
         XCTAssertEqual(twenty.width, thirty.width)
         XCTAssertEqual(thirty.height - twenty.height, 2 * (PaletteLayout.rowHeight + PaletteLayout.rowSpacing))
     }
@@ -85,6 +85,43 @@ final class PaletteLayoutTests: XCTestCase {
         let screen = CGRect(x: -400, y: -300, width: 400, height: 300)
         let frame = PaletteLayout.frame(itemCount: 200, pointer: CGPoint(x: -380, y: -290), visibleFrame: screen)
         XCTAssertTrue(screen.contains(frame))
+    }
+
+    func testConfigurableColumnsChangeWidthAndRowsForThirtyApps() {
+        let screen = CGRect(x: 0, y: 0, width: 2000, height: 2000)
+        let narrow = PaletteLayout.frame(itemCount: 30, pointer: .zero, visibleFrame: screen, columns: 3)
+        let wide = PaletteLayout.frame(itemCount: 30, pointer: .zero, visibleFrame: screen, columns: 8)
+        XCTAssertLessThan(narrow.width, wide.width)
+        // Thirty apps use ten rows at three columns and four rows at eight columns.
+        XCTAssertEqual(narrow.height - wide.height, 6 * (PaletteLayout.rowHeight + PaletteLayout.rowSpacing))
+    }
+
+    func testEveryColumnChoiceFitsSmallAndOffsetDisplays() {
+        for screen in [CGRect(x: -400, y: -300, width: 400, height: 300),
+                       CGRect(x: -1920, y: 80, width: 1920, height: 1040)] {
+            for columns in PaletteLayout.columnRange {
+                for point in [CGPoint(x: screen.minX, y: screen.minY), CGPoint(x: screen.maxX, y: screen.maxY)] {
+                    let frame = PaletteLayout.frame(itemCount: 40, pointer: point, visibleFrame: screen, columns: columns)
+                    XCTAssertTrue(screen.contains(frame), "\(columns) columns: \(frame) outside \(screen)")
+                }
+            }
+        }
+    }
+
+    func testVerticalNavigationUsesChosenColumnsAndClampsIncompleteRows() {
+        XCTAssertEqual(PaletteLayout.nextIndex(current: 2, count: 30, vertical: 1, columns: 3), 5)
+        XCTAssertEqual(PaletteLayout.nextIndex(current: 2, count: 30, vertical: 1, columns: 8), 10)
+        XCTAssertEqual(PaletteLayout.nextIndex(current: 10, count: 30, vertical: -1, columns: 8), 2)
+        XCTAssertEqual(PaletteLayout.nextIndex(current: 23, count: 30, vertical: 1, columns: 8), 29)
+    }
+
+    func testInvalidColumnCountsCannotBreakLayoutOrNavigation() {
+        let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        for columns in [Int.min, 0, Int.max] {
+            XCTAssertTrue(screen.contains(PaletteLayout.frame(itemCount: 30, pointer: .zero, visibleFrame: screen, columns: columns)))
+            let next = PaletteLayout.nextIndex(current: 0, count: 30, vertical: 1, columns: columns)
+            XCTAssertTrue((3...8).contains(next ?? -1))
+        }
     }
 
     func testKeyboardNavigationHandlesEmptyListAndIncompleteLastRow() {
@@ -97,6 +134,25 @@ final class PaletteLayoutTests: XCTestCase {
 }
 
 final class GestureTests: XCTestCase {
+    func testControlOptionRequiresItsExactKeysBeforeMovementCanSummon() {
+        var machine = GestureStateMachine()
+        let chosen = GestureChord.controlOption
+        for wrongKeys: Set<GestureModifier> in [[.command, .option], [.control], [.control, .option, .shift]] {
+            XCTAssertEqual(machine.update(chordPressed: wrongKeys == chosen.modifiers, pointer: .zero), .none)
+            XCTAssertEqual(machine.update(chordPressed: wrongKeys == chosen.modifiers, pointer: CGPoint(x: 20, y: 0)), .none)
+        }
+        let held: Set<GestureModifier> = [.control, .option]
+        XCTAssertEqual(machine.update(chordPressed: held == chosen.modifiers, pointer: .zero), .none)
+        XCTAssertEqual(machine.update(chordPressed: held == chosen.modifiers, pointer: CGPoint(x: 20, y: 0)), .show)
+        XCTAssertEqual(machine.update(chordPressed: false, pointer: CGPoint(x: 20, y: 0)), .finish)
+    }
+
+    func testThreeAndFourModifierChoicesRequireAllSelectedKeys() {
+        XCTAssertEqual(GestureChord.controlOptionCommand.modifiers, [.control, .option, .command])
+        XCTAssertEqual(GestureChord.controlOptionShiftCommand.modifiers, [.control, .option, .shift, .command])
+        XCTAssertEqual(Set(GestureChord.allCases.map(\.modifiers)).count, 11)
+    }
+
     func testClickOpeningKeepsPanelAfterReleaseEvenWithHighlightedApp() {
         var machine = GestureStateMachine()
         _ = machine.update(chordPressed: true, pointer: .zero)
@@ -148,6 +204,7 @@ final class ConfigurationTests: XCTestCase {
         XCTAssertEqual(config.gestureChord, .commandOption)
         XCTAssertEqual(config.gestureOpeningMode, .click)
         XCTAssertFalse(config.followsDock)
+        XCTAssertEqual(config.columnCount, 5)
     }
 
     func testRoundTripPersistsIndependentOrderAndPreferences() throws {
@@ -158,6 +215,7 @@ final class ConfigurationTests: XCTestCase {
         var config = PaletteConfiguration()
         config.items = [LauncherItem(name: "B", path: "/Apps/B.app"), LauncherItem(name: "A", path: "/Apps/A.app")]
         config.gestureChord = .controlOption
+        config.columnCount = 8
         for mode in GestureOpeningMode.allCases {
             config.gestureOpeningMode = mode
             try file.save(config)
@@ -173,10 +231,45 @@ final class ConfigurationTests: XCTestCase {
         legacy.followsDock = true
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(legacy)) as? [String: Any])
         object.removeValue(forKey: "gestureOpeningMode")
+        object.removeValue(forKey: "columnCount")
         let oldData = try JSONSerialization.data(withJSONObject: object)
         let restored = try JSONDecoder().decode(PaletteConfiguration.self, from: oldData)
         XCTAssertEqual(restored, legacy)
         XCTAssertEqual(restored.gestureOpeningMode, .click)
+    }
+
+    func testVersion011UpgradeRetainsReleaseModeAndOrderWithFiveColumns() throws {
+        var legacy = PaletteConfiguration()
+        legacy.items = [LauncherItem(name: "B", path: "/Apps/B.app"), LauncherItem(name: "A", path: "/Apps/A.app")]
+        legacy.gestureChord = .controlOption
+        legacy.gestureOpeningMode = .release
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(legacy)) as? [String: Any])
+        object.removeValue(forKey: "columnCount")
+        let restored = try JSONDecoder().decode(PaletteConfiguration.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertEqual(restored, legacy)
+        XCTAssertEqual(restored.columnCount, 5)
+    }
+
+    func testEveryGestureAndColumnChoiceSurvivesSaving() throws {
+        for chord in GestureChord.allCases {
+            for columns in PaletteLayout.columnRange {
+                var config = PaletteConfiguration()
+                config.gestureChord = chord
+                config.columnCount = columns
+                XCTAssertEqual(try JSONDecoder().decode(PaletteConfiguration.self, from: JSONEncoder().encode(config)), config)
+            }
+        }
+    }
+
+    func testOutOfRangeSavedColumnsAreClampedWithoutLosingApplications() throws {
+        for columns in [-1, 0, 1000] {
+            var config = PaletteConfiguration()
+            config.items = [LauncherItem(name: "A", path: "/Apps/A.app")]
+            config.columnCount = columns
+            let restored = try JSONDecoder().decode(PaletteConfiguration.self, from: JSONEncoder().encode(config))
+            XCTAssertEqual(restored.items, config.items)
+            XCTAssertTrue((3...8).contains(restored.columnCount))
+        }
     }
 
     func testCorruptReadDoesNotReplaceExistingFile() throws {

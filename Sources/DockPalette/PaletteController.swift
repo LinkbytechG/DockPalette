@@ -72,7 +72,8 @@ final class PaletteController: NSObject, NSWindowDelegate {
         interaction.keyboardSelectionID = nil
         interaction.pointerAtOpen = pointer
         interaction.presentationID = UUID()
-        let frame = PaletteLayout.frame(itemCount: store.items.count, pointer: pointer, visibleFrame: screen.visibleFrame)
+        let frame = PaletteLayout.frame(itemCount: store.items.count, pointer: pointer,
+                                        visibleFrame: screen.visibleFrame, columns: store.configuration.columnCount)
         panel.setFrame(frame, display: true)
         panel.makeKeyAndOrderFront(nil)
     }
@@ -111,19 +112,20 @@ final class PaletteController: NSObject, NSWindowDelegate {
         }
         guard event.type == .keyDown, event.window === panel else { return event }
         let current = store.items.firstIndex { $0.id == interaction.selectedID }
+        let columns = store.configuration.columnCount
         var next: Int?
         switch event.keyCode {
         case 53: dismiss(); return nil
         case 36, 76:
             if let id = interaction.selectedID { launch(id) }
             return nil
-        case 123: next = PaletteLayout.nextIndex(current: current, count: store.items.count, horizontal: -1)
-        case 124: next = PaletteLayout.nextIndex(current: current, count: store.items.count, horizontal: 1)
-        case 125: next = PaletteLayout.nextIndex(current: current, count: store.items.count, vertical: 1)
-        case 126: next = PaletteLayout.nextIndex(current: current, count: store.items.count, vertical: -1)
+        case 123: next = PaletteLayout.nextIndex(current: current, count: store.items.count, horizontal: -1, columns: columns)
+        case 124: next = PaletteLayout.nextIndex(current: current, count: store.items.count, horizontal: 1, columns: columns)
+        case 125: next = PaletteLayout.nextIndex(current: current, count: store.items.count, vertical: 1, columns: columns)
+        case 126: next = PaletteLayout.nextIndex(current: current, count: store.items.count, vertical: -1, columns: columns)
         case 48:
             next = PaletteLayout.nextIndex(current: current, count: store.items.count,
-                                           horizontal: event.modifierFlags.contains(.shift) ? -1 : 1)
+                                           horizontal: event.modifierFlags.contains(.shift) ? -1 : 1, columns: columns)
         default: return event
         }
         if let next {

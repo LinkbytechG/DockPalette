@@ -32,6 +32,7 @@ struct SettingsView: View {
             TabView {
                 applications.tabItem { Label("应用", systemImage: "square.grid.2x2") }
                 controls.tabItem { Label("呼出方式", systemImage: "keyboard") }
+                layout.tabItem { Label("面板布局", systemImage: "rectangle.grid.3x2") }
                 about.tabItem { Label("关于", systemImage: "info.circle") }
             }.padding(.horizontal, 20).padding(.bottom, 16)
 
@@ -64,7 +65,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("\(store.items.count) 个应用 · 固定 5 列").font(.headline)
+                    Text("\(store.items.count) 个应用 · 每行 \(store.configuration.columnCount) 个").font(.headline)
                     Text(store.configuration.followsDock ? "跟随 Dock 的固定应用及顺序" : "拖动列表调整位置；新增应用追加到末尾")
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -136,13 +137,6 @@ struct SettingsView: View {
     private var controls: some View {
         Form {
             Section {
-                Picker("呼出快捷键", selection: Binding(get: { store.configuration.shortcut }, set: store.setShortcut)) {
-                    ForEach(ShortcutPreset.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                Text("按一次展开，点击图标打开；再按一次或 Esc 收起。也支持方向键和 Return。")
-                    .font(.caption).foregroundStyle(.secondary)
-            } header: { Text("快捷键与点击") }
-            Section {
                 Toggle("启用按住组合键的手势", isOn: Binding(get: { store.configuration.gestureEnabled }, set: store.setGestureEnabled))
                 Picker("手势组合键", selection: Binding(get: { store.configuration.gestureChord }, set: store.setGestureChord)) {
                     ForEach(GestureChord.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -158,9 +152,40 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("组合键与鼠标") }
             Section {
+                Picker("呼出快捷键", selection: Binding(get: { store.configuration.shortcut }, set: store.setShortcut)) {
+                    ForEach(ShortcutPreset.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Text("按一次展开，点击图标打开；再按一次或 Esc 收起。也支持方向键和 Return。")
+                    .font(.caption).foregroundStyle(.secondary)
+            } header: { Text("普通快捷键（可选）") }
+        }.formStyle(.grouped)
+    }
+
+    private var layout: some View {
+        Form {
+            Section {
+                Picker("每行图标数", selection: Binding(get: { store.configuration.columnCount }, set: store.setColumnCount)) {
+                    ForEach(Array(PaletteLayout.columnRange), id: \.self) { Text("\($0) 列").tag($0) }
+                }.pickerStyle(.segmented)
+                Text("默认 5 列。修改后下次呼出生效，应用顺序保持不变。")
+                    .font(.caption).foregroundStyle(.secondary)
+                if !store.items.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("前两行预览").font(.caption).foregroundStyle(.secondary)
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: store.configuration.columnCount), spacing: 12) {
+                            ForEach(Array(store.items.prefix(store.configuration.columnCount * 2))) { item in
+                                VStack(spacing: 5) {
+                                    Image(nsImage: store.icon(for: item)).resizable().frame(width: 28, height: 28)
+                                    Text(item.name).font(.system(size: 10)).lineLimit(1).truncationMode(.tail)
+                                }.frame(maxWidth: .infinity)
+                            }
+                        }
+                    }.padding(.vertical, 8)
+                }
+            } header: { Text("图标排列") }
+            Section {
                 LabeledContent("显示位置", value: "鼠标所在屏幕，靠近鼠标")
-                LabeledContent("图标布局", value: "固定 5 列，按需增加行")
-                Text("靠近屏幕边缘时向内调整。空间不足时可滚动，应用数量没有上限。")
+                Text("面板宽度随列数调整，靠近屏幕边缘时向内避让。高度不足时可滚动，应用数量没有上限。")
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("面板") }
         }.formStyle(.grouped)
