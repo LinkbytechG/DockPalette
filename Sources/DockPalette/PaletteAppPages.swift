@@ -169,7 +169,7 @@ struct PaletteAppPages: View {
 }
 
 /// SwiftUI reuses the page's contents while only its translation changes.
-private struct PalettePageGrid: View, Equatable {
+struct PalettePageGrid: View, Equatable {
     let items: [LauncherItem]
     let metrics: PaletteLayout.GridMetrics
     let selectedID: String?
@@ -187,15 +187,41 @@ private struct PalettePageGrid: View, Equatable {
     }
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(metrics.tileWidth), spacing: metrics.spacing), count: metrics.columns), spacing: metrics.spacing) {
-            ForEach(items) { item in tile(item) }
+        // The pager already limits us to three pages. Build each bounded page in full so its
+        // cells are not created/discarded by lazy visibility checks while the page moves.
+        VStack(spacing: metrics.spacing) {
+            ForEach(0..<metrics.rowCount(itemCount: items.count), id: \.self) { row in
+                HStack(spacing: metrics.spacing) {
+                    ForEach(items[(row * metrics.columns)..<min(items.count, (row + 1) * metrics.columns)]) { item in
+                        PaletteAppTile(item: item, metrics: metrics, selected: selectedID == item.id,
+                                       running: item.bundleIdentifier.map { runningIDs.contains($0) } ?? false,
+                                       iconCache: iconCache, interaction: interaction, region: region, theme: theme)
+                            .equatable()
+                    }
+                }.frame(width: metrics.gridWidth, alignment: .leading)
+            }
         }.frame(width: metrics.gridWidth).padding(.top, topInset)
     }
+}
 
-    private func tile(_ item: LauncherItem) -> some View {
-        let selected = selectedID == item.id
-        let running = item.bundleIdentifier.map { runningIDs.contains($0) } ?? false
-        return Button { interaction.open(item.id, in: region) } label: {
+/// Hover changes only the old and new highlighted cells; the other icon subtrees stay intact.
+private struct PaletteAppTile: View, Equatable {
+    let item: LauncherItem
+    let metrics: PaletteLayout.GridMetrics
+    let selected: Bool
+    let running: Bool
+    let iconCache: PaletteIconCache
+    let interaction: PaletteInteraction
+    let region: PaletteGridRegion
+    let theme: PaletteTheme
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.item == rhs.item && lhs.metrics == rhs.metrics && lhs.selected == rhs.selected && lhs.running == rhs.running
+            && lhs.iconCache === rhs.iconCache && lhs.interaction === rhs.interaction && lhs.region == rhs.region && lhs.theme == rhs.theme
+    }
+
+    var body: some View {
+        Button { interaction.open(item.id, in: region) } label: {
             PaletteTileContent(name: item.name, running: running, metrics: metrics, selected: selected) {
                 PreparedPaletteIcon(asset: iconCache.asset(for: item, size: metrics.iconSize))
             }
