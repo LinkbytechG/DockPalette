@@ -62,21 +62,24 @@ final class PaletteController: NSObject, NSWindowDelegate {
         if panel.isVisible { dismiss() } else { show(gesture: false) }
     }
 
-    func show(gesture: Bool) {
-        guard !panel.isVisible else { return }
+    func show(gesture: Bool, moduleID: String? = nil) {
+        // This target is also the entry point for future module-specific shortcut bindings.
+        let target = store.configuration.modules.first { $0.id == moduleID }?.id
+            ?? store.configuration.modules.first?.id ?? PaletteModules.dock
+        if panel.isVisible {
+            if moduleID != nil { interaction.activateModule(target) }
+            return
+        }
         store.refreshDockIfNeeded()
+        store.refreshCatalog()
         let pointer = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return }
-        interaction.gestureOpeningMode = gesture ? store.configuration.gestureOpeningMode : nil
-        interaction.selectedID = nil
-        interaction.keyboardSelectionID = nil
-        interaction.pointerAtOpen = pointer
-        interaction.presentationID = UUID()
-        let frame = PaletteLayout.frame(itemCount: store.items.count, pointer: pointer,
-                                        visibleFrame: screen.visibleFrame, columns: store.configuration.columnCount,
-                                        iconSize: store.configuration.iconSize, iconSpacing: store.configuration.iconSpacing,
-                                        showsAppNames: store.configuration.showsAppNames)
-        panel.setFrame(frame, display: true)
+        let config = store.configuration
+        let layout = PaletteLayout.pagedPresentation(pointer: pointer, visibleFrame: screen.visibleFrame,
+                                                     columns: config.columnCount, rows: config.rowCount, iconSize: config.iconSize,
+                                                     iconSpacing: config.iconSpacing, showsAppNames: config.showsAppNames)
+        interaction.begin(moduleID: target, layout: layout, mode: gesture ? config.gestureOpeningMode : nil, pointer: pointer)
+        panel.setFrame(layout.frame, display: true)
         panel.makeKeyAndOrderFront(nil)
     }
 
@@ -85,7 +88,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
         switch mode.actionOnRelease(hasSelection: interaction.selectedID != nil) {
         case .keepOpen: break
         case .openSelection:
-            if let id = interaction.selectedID { launch(id) }
+            if let id = interaction.selectedID { interaction.open(id) }
         case .dismiss: dismiss()
         }
     }
@@ -101,7 +104,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
     @objc private func screenChanged() { dismiss() }
 
     private func launch(_ id: String) {
-        guard let item = store.items.first(where: { $0.id == id }) else { dismiss(); return }
+        guard let item = interaction.results(in: store).first(where: { $0.id == id }) else { return }
         dismiss()
         store.launch(item)
     }
@@ -113,26 +116,49 @@ final class PaletteController: NSObject, NSWindowDelegate {
             return event
         }
         guard event.type == .keyDown, event.window === panel else { return event }
-        let current = store.items.firstIndex { $0.id == interaction.selectedID }
-        let columns = store.configuration.columnCount
+        // Let the field editor finish Chinese/Japanese composition before handling navigation or Return.
+        let editor = panel.firstResponder as? NSTextView
+        if editor?.hasMarkedText() == true { return event }
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if flags.contains(.command), event.keyCode == 3 { interaction.searchFocusID = UUID(); return nil }
+        let modules = store.configuration.modules
+        if flags.contains(.command), [18, 19].contains(event.keyCode) {
+            let index = event.keyCode == 18 ? 0 : 1
+            if modules.indices.contains(index) { interaction.activateModule(modules[index].id) }
+            return nil
+        }
+        if event.keyCode == 48, flags.contains(.control), let index = modules.firstIndex(where: { $0.id == interaction.moduleID }) {
+            let delta = flags.contains(.shift) ? modules.count - 1 : 1
+            interaction.activateModule(modules[(index + delta) % modules.count].id)
+            return nil
+        }
+        if !flags.intersection([.command, .option, .control]).isEmpty { return event }
+        let items = interaction.results(in: store)
+        let current = items.firstIndex { $0.id == interaction.selectedID }
+        let columns = interaction.metrics.columns
         var next: Int?
         switch event.keyCode {
         case 53: dismiss(); return nil
         case 36, 76:
-            if let id = interaction.selectedID { launch(id) }
+            if let id = interaction.selectedID { interaction.open(id) }
+            else if !interaction.query.isEmpty, let first = items.first { interaction.open(first.id) }
             return nil
-        case 123: next = PaletteLayout.nextIndex(current: current, count: store.items.count, horizontal: -1, columns: columns)
-        case 124: next = PaletteLayout.nextIndex(current: current, count: store.items.count, horizontal: 1, columns: columns)
-        case 125: next = PaletteLayout.nextIndex(current: current, count: store.items.count, vertical: 1, columns: columns)
-        case 126: next = PaletteLayout.nextIndex(current: current, count: store.items.count, vertical: -1, columns: columns)
+        case 116, 121:
+            interaction.turnPage(event.keyCode == 121 ? 1 : -1, count: items.count)
+            return nil
+        case 123, 124:
+            if editor != nil && !interaction.query.isEmpty && current == nil { return event }
+            next = PaletteLayout.nextIndex(current: current, count: items.count, horizontal: event.keyCode == 123 ? -1 : 1, columns: columns)
+        case 125: next = PaletteLayout.nextIndex(current: current, count: items.count, vertical: 1, columns: columns)
+        case 126: next = PaletteLayout.nextIndex(current: current, count: items.count, vertical: -1, columns: columns)
         case 48:
-            next = PaletteLayout.nextIndex(current: current, count: store.items.count,
+            next = PaletteLayout.nextIndex(current: current, count: items.count,
                                            horizontal: event.modifierFlags.contains(.shift) ? -1 : 1, columns: columns)
         default: return event
         }
         if let next {
-            interaction.selectedID = store.items[next].id
-            interaction.keyboardSelectionID = store.items[next].id
+            // Starting keyboard selection after a page turn begins on the visible page.
+            interaction.selectIndex(current == nil ? min(interaction.page * interaction.capacity, max(0, items.count - 1)) : next, in: items)
         }
         return nil
     }

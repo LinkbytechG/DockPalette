@@ -4,6 +4,10 @@ import CoreGraphics
 public enum PaletteLayout {
     public static let defaultColumns = 5
     public static let columnRange = 1...40
+    public static let defaultRows = 6
+    public static let rowRange = 1...20
+    public static let tabRailWidth: CGFloat = 44
+    public static let pagedChromeHeight: CGFloat = 170
     public static let defaultIconSize = 46
     public static let iconSizeRange = 16...128
     public static let defaultIconSpacing = 8
@@ -34,6 +38,35 @@ public enum PaletteLayout {
 
     public static func clampedColumnCount(_ value: Int) -> Int {
         min(max(value, columnRange.lowerBound), columnRange.upperBound)
+    }
+
+    public static func clampedRowCount(_ value: Int) -> Int { min(max(value, rowRange.lowerBound), rowRange.upperBound) }
+
+    public struct PagedPresentation: Sendable {
+        public let frame: CGRect
+        public let metrics: GridMetrics
+        public let rows: Int
+        public var capacity: Int { metrics.columns * rows }
+    }
+
+    public static func pagedPresentation(pointer: CGPoint, visibleFrame: CGRect, columns: Int, rows: Int,
+                                         iconSize: Int, iconSpacing: Int, showsAppNames: Bool) -> PagedPresentation {
+        let safe = visibleFrame.insetBy(dx: min(16, visibleFrame.width / 10), dy: min(16, visibleFrame.height / 10))
+        let maximumIconHeight = Int(max(16, safe.height - pagedChromeHeight - (showsAppNames ? 44 : 24)))
+        let requested = metrics(columns: columns, iconSize: min(iconSize, maximumIconHeight), iconSpacing: iconSpacing, showsAppNames: showsAppNames)
+        // Pagination absorbs overflow. Keep the chosen icon size and fit whole cells on the active display.
+        let availableWidth = max(1, safe.width - tabRailWidth - 40)
+        let fitColumns = max(1, Int((availableWidth + requested.spacing) / (requested.tileWidth + requested.spacing)))
+        let fitted = metrics(columns: min(requested.columns, fitColumns), iconSize: Int(requested.iconSize),
+                             iconSpacing: iconSpacing, showsAppNames: showsAppNames)
+        let availableHeight = max(1, safe.height - pagedChromeHeight)
+        let fitRows = max(1, Int((availableHeight + fitted.spacing) / (fitted.tileHeight + fitted.spacing)))
+        let pageRows = min(clampedRowCount(rows), fitRows)
+        let width = min(safe.width, max(460, fitted.gridWidth + 40) + tabRailWidth)
+        let height = min(safe.height, max(280, CGFloat(pageRows) * fitted.tileHeight + CGFloat(pageRows - 1) * fitted.spacing + pagedChromeHeight))
+        let x = min(max(pointer.x - (width - tabRailWidth) / 2, safe.minX), safe.maxX - width)
+        let y = min(max(pointer.y + 30 - height, safe.minY), safe.maxY - height)
+        return PagedPresentation(frame: CGRect(x: x, y: y, width: width, height: height), metrics: fitted, rows: pageRows)
     }
 
     public static func clampedIconSize(_ value: Int) -> Int {

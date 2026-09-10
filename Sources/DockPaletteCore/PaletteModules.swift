@@ -1,0 +1,60 @@
+import Foundation
+
+public struct PaletteModule: Identifiable, Equatable, Sendable {
+    public enum Content: Sendable { case applicationGrid }
+    public let id: String
+    public let title: String
+    public let searchPlaceholder: String
+    public let content: Content
+}
+
+public enum PaletteModules {
+    public static let dock = "dock"
+    public static let apps = "apps"
+    public static let registered: [PaletteModule] = [
+        PaletteModule(id: dock, title: "DOCK", searchPlaceholder: "搜索 Dock 应用…", content: .applicationGrid),
+        PaletteModule(id: apps, title: "APP", searchPlaceholder: "搜索全部应用…", content: .applicationGrid)
+    ]
+    public static let defaultOrder = registered.map(\.id)
+
+    // Keep unknown IDs in storage so a temporarily unavailable module does not lose its position.
+    public static func normalizedOrder(_ order: [String]) -> [String] {
+        var seen = Set<String>()
+        return (order + defaultOrder).filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+    public static func ordered(_ order: [String]) -> [PaletteModule] {
+        normalizedOrder(order).compactMap { id in registered.first { $0.id == id } }
+    }
+}
+
+public enum AppSearch {
+    public static func filter(_ items: [LauncherItem], query: String) -> [LauncherItem] {
+        let terms = normalized(query).split(whereSeparator: \.isWhitespace)
+        guard !terms.isEmpty else { return items }
+        return items.filter { item in
+            let filename = URL(fileURLWithPath: item.path).deletingPathExtension().lastPathComponent
+            let text = normalized(item.name + " " + filename + " " + (item.bundleIdentifier ?? ""))
+            return terms.allSatisfy { text.contains($0) }
+        }
+    }
+    private static func normalized(_ value: String) -> String {
+        value.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
+    }
+}
+
+public enum PalettePaging {
+    public static func pageCount(itemCount: Int, capacity: Int) -> Int {
+        guard itemCount > 0 else { return 1 }
+        return (itemCount - 1) / max(1, capacity) + 1
+    }
+    public static func range(page: Int, itemCount: Int, capacity: Int) -> Range<Int> {
+        let count = max(0, itemCount), size = max(1, capacity)
+        let bounded = min(max(0, page), pageCount(itemCount: count, capacity: size) - 1)
+        let start = min(count, bounded * size)
+        return start..<(start + min(size, count - start))
+    }
+    public static func dragDirection(x: Double, y: Double) -> Int {
+        guard abs(x) >= 40, abs(x) > abs(y) * 1.2 else { return 0 }
+        return x < 0 ? 1 : -1
+    }
+}

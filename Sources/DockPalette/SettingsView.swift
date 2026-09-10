@@ -40,6 +40,7 @@ struct SettingsView: View {
                 applications.tabItem { Label("应用", systemImage: "square.grid.2x2") }
                 controls.tabItem { Label("呼出方式", systemImage: "keyboard") }
                 layout.tabItem { Label("面板布局", systemImage: "rectangle.grid.3x2") }
+                modules.tabItem { Label("功能标签", systemImage: "sidebar.right") }
                 about.tabItem { Label("关于", systemImage: "info.circle") }
             }.padding(.horizontal, 20).padding(.bottom, 16)
 
@@ -246,7 +247,14 @@ struct SettingsView: View {
                         }
                     }
                     Divider()
-                    Text("预览立即更新，实际面板下次呼出时生效。应用顺序保持不变。")
+                    HStack {
+                        layoutNumberPicker("每页行数", selection: Binding(get: { store.configuration.rowCount }, set: store.setRowCount),
+                                           range: PaletteLayout.rowRange, suffix: "行")
+                        Spacer()
+                        Text("每页最多 \(store.configuration.columnCount * store.configuration.rowCount) 个")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Text("预览立即更新，下次呼出生效。每行图标数 × 每页行数决定一页容量；屏幕放不下时会减少当前页行列并增加页数。")
                         .font(.caption).foregroundStyle(.secondary)
                     Divider()
                     layoutPreview
@@ -254,7 +262,7 @@ struct SettingsView: View {
             } header: { Text("图标排列") }
             Section {
                 LabeledContent("显示位置", value: "鼠标所在屏幕，靠近鼠标")
-                Text("面板尺寸随图标设置调整，靠近屏幕边缘时向内避让。空间不足时可横向或纵向滚动。隐藏名字后，悬停仍可查看应用名称。")
+                Text("面板靠近屏幕边缘时向内避让。按住鼠标左右拖动翻页，也可点击页码或左右翻页按钮。隐藏名字后，悬停仍可查看应用名称。")
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("面板") }
         }.formStyle(.grouped)
@@ -269,6 +277,35 @@ struct SettingsView: View {
             layoutNumberPicker("图标间距", selection: Binding(get: { store.configuration.iconSpacing }, set: store.setIconSpacing),
                                range: PaletteLayout.iconSpacingRange, suffix: "px")
         }.fixedSize(horizontal: true, vertical: false)
+    }
+
+    private var modules: some View {
+        Form {
+            Section {
+                ForEach(Array(store.configuration.modules.enumerated()), id: \.element.id) { index, module in
+                    HStack {
+                        Text(module.title).font(.headline).frame(width: 54, alignment: .leading)
+                        Text(module.id == PaletteModules.dock ? "Dock 常用应用" : "Launchpad / 全部应用")
+                        Spacer()
+                        if index == 0 { Text("默认打开").font(.caption).foregroundStyle(.teal) }
+                        Button { store.moveModule(module.id, offset: -1) } label: { Image(systemName: "arrow.up") }
+                            .disabled(index == 0).accessibilityLabel("上移 \(module.title) 标签")
+                        Button { store.moveModule(module.id, offset: 1) } label: { Image(systemName: "arrow.down") }
+                            .disabled(index == store.configuration.modules.count - 1).accessibilityLabel("下移 \(module.title) 标签")
+                    }
+                }
+                Text("右侧标签按此顺序从上到下排列。每次呼出打开第一个标签，并清空搜索、回到第一页。面板内可用 ⌘1 / ⌘2 或 Control + Tab 切换标签。")
+                    .font(.caption).foregroundStyle(.secondary)
+            } header: { Text("标签顺序") }
+            Section {
+                LabeledContent("应用数量", value: "\(store.catalogItems.count)")
+                LabeledContent("来源", value: store.catalogSource)
+                Button(store.catalogLoading ? "正在刷新…" : "刷新应用列表") { store.refreshCatalog(force: true) }
+                    .disabled(store.catalogLoading)
+                Text("优先读取 Launchpad 应用列表，再补入应用目录中的新应用；数据库不可用时使用应用目录。文件夹内的应用展开显示，已卸载的条目会被过滤。Dock 标签保留原有列表与顺序。")
+                    .font(.caption).foregroundStyle(.secondary)
+            } header: { Text("App 标签") }
+        }.formStyle(.grouped)
     }
 
     private func layoutNumberPicker(_ title: String, selection: Binding<Int>, range: ClosedRange<Int>, suffix: String) -> some View {

@@ -11,6 +11,10 @@ final class ApplicationStore: ObservableObject {
     @Published var activationStatus: String?
     @Published var mouseAccessNeeded = false
     @Published private(set) var runningBundleIDs = Set<String>()
+    @Published private(set) var catalogItems: [LauncherItem] = []
+    @Published private(set) var catalogLoading = false
+    @Published private(set) var catalogSource = "正在读取应用…"
+    private var lastCatalogRefresh = Date.distantPast
     let isFirstLaunch: Bool
     private let file: ConfigurationFile
     private var canPersist = true
@@ -45,9 +49,10 @@ final class ApplicationStore: ObservableObject {
                 : "配置读取失败，原文件已保留。本次修改不会保存：\(error.localizedDescription)"
         }
         refreshRunningApps()
+        refreshCatalog()
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor in self?.refreshRunningApps() }
+                Task { @MainActor in self?.refreshRunningApps(); self?.refreshCatalog() }
             })
         }
         syncTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
@@ -57,6 +62,40 @@ final class ApplicationStore: ObservableObject {
     }
 
     var items: [LauncherItem] { configuration.items }
+
+    func items(for moduleID: String) -> [LauncherItem] {
+        switch moduleID {
+        case PaletteModules.dock: return items
+        case PaletteModules.apps: return catalogItems
+        default: return []
+        }
+    }
+
+    func refreshCatalog(force: Bool = false) {
+        guard !catalogLoading, force || Date().timeIntervalSince(lastCatalogRefresh) > 30 else { return }
+        catalogLoading = true
+        let identifier = Bundle.main.bundleIdentifier
+        Task { [weak self] in
+            let snapshot = await Task.detached(priority: .utility) { AppCatalog.load(excluding: identifier) }.value
+            guard let self else { return }
+            // A temporary scan failure must not erase an already usable catalog.
+            if !snapshot.items.isEmpty || self.catalogItems.isEmpty { self.catalogItems = snapshot.items }
+            self.catalogSource = snapshot.source
+            self.lastCatalogRefresh = Date()
+            self.catalogLoading = false
+        }
+    }
+
+    func setRowCount(_ value: Int) { configuration.rowCount = PaletteLayout.clampedRowCount(value); persist() }
+    func moveModule(_ id: String, offset: Int) {
+        let visible = configuration.modules.map(\.id)
+        guard let index = visible.firstIndex(of: id), visible.indices.contains(index + offset) else { return }
+        var order = PaletteModules.normalizedOrder(configuration.moduleOrder)
+        guard let source = order.firstIndex(of: id), let target = order.firstIndex(of: visible[index + offset]) else { return }
+        order.swapAt(source, target)
+        configuration.moduleOrder = order
+        persist()
+    }
 
     func importDock() throws {
         let parsed = try DockImporter.parse(Data(contentsOf: dockURL))
