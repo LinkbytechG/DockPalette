@@ -66,6 +66,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
     }
 
     func show(gesture: Bool, moduleID: String? = nil) {
+        store.refreshRunningApps()
         // This target is also the entry point for future module-specific shortcut bindings.
         let target = store.configuration.modules.first { $0.id == moduleID }?.id
             ?? store.configuration.modules.first?.id ?? PaletteModules.dock
@@ -146,8 +147,8 @@ final class PaletteController: NSObject, NSWindowDelegate {
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
         if flags.contains(.command), event.keyCode == 3 { interaction.searchFocusID = UUID(); return nil }
         let modules = store.configuration.modules
-        if flags.contains(.command), [18, 19].contains(event.keyCode) {
-            let index = event.keyCode == 18 ? 0 : 1
+        let tabKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+        if flags == .command, let index = tabKeys.firstIndex(of: event.keyCode) {
             if modules.indices.contains(index) { interaction.activateModule(modules[index].id) }
             return nil
         }

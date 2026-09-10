@@ -23,7 +23,7 @@ struct PaletteAppPages: View {
                         if interaction.moduleID == PaletteModules.apps && catalogLoading { ProgressView() }
                         Image(systemName: interaction.query.isEmpty ? "square.grid.3x3" : "magnifyingglass")
                             .font(.system(size: 28)).foregroundStyle(.secondary)
-                        Text(!interaction.query.isEmpty ? "没有匹配的应用" : catalogLoading && interaction.moduleID == PaletteModules.apps ? "正在读取应用…" : "这里还没有应用")
+                        Text(!interaction.query.isEmpty ? "没有匹配的应用" : catalogLoading && interaction.moduleID == PaletteModules.apps ? "正在读取应用…" : interaction.moduleID == PaletteModules.running ? "当前没有运行中的 Dock 应用" : "这里还没有应用")
                             .foregroundStyle(.secondary)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {

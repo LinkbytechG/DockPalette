@@ -4,6 +4,7 @@ public struct PaletteModule: Identifiable, Equatable, Sendable {
     public enum Content: Sendable { case applicationGrid }
     public let id: String
     public let title: String
+    public let summary: String
     public let searchPlaceholder: String
     public let content: Content
 }
@@ -11,9 +12,11 @@ public struct PaletteModule: Identifiable, Equatable, Sendable {
 public enum PaletteModules {
     public static let dock = "dock"
     public static let apps = "apps"
+    public static let running = "running"
     public static let registered: [PaletteModule] = [
-        PaletteModule(id: dock, title: "DOCK", searchPlaceholder: "搜索 Dock 应用…", content: .applicationGrid),
-        PaletteModule(id: apps, title: "APP", searchPlaceholder: "搜索全部应用…", content: .applicationGrid)
+        PaletteModule(id: dock, title: "DOCK", summary: "Dock 常用应用", searchPlaceholder: "搜索 Dock 应用…", content: .applicationGrid),
+        PaletteModule(id: apps, title: "APP", summary: "Launchpad / 全部应用", searchPlaceholder: "搜索全部应用…", content: .applicationGrid),
+        PaletteModule(id: running, title: "RUN", summary: "运行中的 Dock 应用", searchPlaceholder: "搜索运行中的应用…", content: .applicationGrid)
     ]
     public static let defaultOrder = registered.map(\.id)
 
@@ -24,6 +27,10 @@ public enum PaletteModules {
     }
     public static func ordered(_ order: [String]) -> [PaletteModule] {
         normalizedOrder(order).compactMap { id in registered.first { $0.id == id } }
+    }
+
+    public static func tabHeight(availableHeight: Double, count: Int) -> Double {
+        min(84, max(24, (availableHeight - 84 - Double(max(0, count - 1)) * 6) / Double(max(1, count))))
     }
 }
 

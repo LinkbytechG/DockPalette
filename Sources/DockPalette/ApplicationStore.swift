@@ -11,6 +11,7 @@ final class ApplicationStore: ObservableObject {
     @Published var activationStatus: String?
     @Published var mouseAccessNeeded = false
     @Published private(set) var runningBundleIDs = Set<String>()
+    @Published private(set) var runningItems: [LauncherItem] = []
     @Published private(set) var catalogItems: [LauncherItem] = []
     @Published private(set) var catalogLoading = false
     @Published private(set) var catalogSource = "正在读取应用…"
@@ -74,6 +75,7 @@ final class ApplicationStore: ObservableObject {
         switch moduleID {
         case PaletteModules.dock: return items
         case PaletteModules.apps: return catalogItems
+        case PaletteModules.running: return runningItems
         default: return []
         }
     }
@@ -276,8 +278,22 @@ final class ApplicationStore: ObservableObject {
         alert.runModal()
     }
 
-    private func refreshRunningApps() {
-        runningBundleIDs = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+    func refreshRunningApps() {
+        let applications = NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }
+        let ids = Set(applications.compactMap(\.bundleIdentifier))
+        if ids != runningBundleIDs { runningBundleIDs = ids }
+        let candidates = applications.filter {
+            $0.activationPolicy == .regular && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier
+        }.sorted {
+            let first = $0.launchDate ?? .distantPast, second = $1.launchDate ?? .distantPast
+            return first == second ? $0.processIdentifier < $1.processIdentifier : first < second
+        }.compactMap { app -> LauncherItem? in
+            guard let url = app.bundleURL else { return nil }
+            return LauncherItem(name: app.localizedName ?? url.deletingPathExtension().lastPathComponent,
+                                path: url.path, bundleIdentifier: app.bundleIdentifier)
+        }
+        let snapshot = RunningAppList.ordered(candidates, preferred: items, previous: runningItems)
+        if snapshot != runningItems { runningItems = snapshot }
     }
 
     private func persist() {

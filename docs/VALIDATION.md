@@ -1,5 +1,14 @@
 # 验证记录
 
+## 0.4.0：紧凑配色与运行中应用
+
+- `swift test --scratch-path build/swift`：75 项 XCTest 通过；最终 Release 构建及本地签名校验通过。新增 4 项测试覆盖未固定应用、关闭移除、新开追加、去重与稳定顺序、使用当前名称和路径、搜索结果更新、旧配置升级保留顺序与颜色、RUN 排序/配色保存，以及三个标签在短面板中的高度约束。
+- 标签颜色改成每个标签一条横排：选中与未选中各自的底色/文字色、24 × 44 点预览及小号恢复按钮；色块为 28 × 18 点。原生 UI 首轮发现 NSColorWell 默认最小尺寸溢出，已通过 mini 控件尺寸、低压缩阻力和明确尺寸修正；最终截图确认文字完整、色块间距正常。
+- 最终构建实测点击 RUN 小色块打开同屏系统颜色面板，选 Orange 后设置与实际标签均更新；DOCK 紫色和 APP 黄色未改变。将 RUN 连续上移至第一位后，预览直接打开 RUN，三个侧边标签完整显示，颜色按模块跟随。恢复 RUN 默认颜色后按钮禁用，恢复 DOCK → APP → RUN 顺序。
+- 运行列表本机初始为 33 项，包含未固定的运行应用，如终端、Xcode、文本编辑等；所有结果有运行标记。⌘3 切换至 RUN，搜索 calculator 初始为空；通过 CUA 确认计算器未运行后启动，原先打开的 RUN 搜索无需重新呼出即出现“计算器”，计数从 33 到 34。退出本次启动的计算器后，原搜索结果自动清空；CUA 应用清单确认其恢复未运行状态。重新呼出默认 DOCK、搜索为空，进入 RUN 仍可搜索。
+- RUN 列表每次呼出面板、进入 RUN 都从 NSWorkspace 重新读取，也响应已有的应用启动/退出通知；仅快照改变时发布并重建对应搜索索引，复用应用网格的搜索与分页。RUN 不写入用户常用应用列表，不修改系统 Dock。
+- 本轮结束读取配置确认保留用户当前 7 行、7 列、大小 48、间距 5、隐藏名字、原手势/鼠标按钮 4/位置，以及 DOCK 的紫色底色和 APP 的黄色底色及各自文字/未选中颜色。仅 moduleOrder 正常补入 running；RUN 没有残留测试颜色。40 个 Dock 应用的内容与顺序哈希保持 b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202。
+
 ## 0.3.4：触控板双指翻页
 
 - 根因：原实现只有 SwiftUI DragGesture（按住拖动），没有响应双指移动对应的 NSEvent.scrollWheel。依据 [Apple 触控板事件说明](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/EventOverview/HandlingTouchEvents/HandlingTouchEvents.html)，双指移动使用滚动事件及 phase / momentumPhase；补上图标区域的本地事件监听，不需要额外权限。

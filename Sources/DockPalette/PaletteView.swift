@@ -56,18 +56,22 @@ struct PaletteView: View {
     }
 
     private var tabRail: some View {
-        VStack(spacing: 6) {
-            ForEach(store.configuration.modules) { tab in
-                Button { interaction.activateModule(tab.id) } label: {
-                    PaletteTabLabel(title: tab.title,
-                                    appearance: store.configuration.tabAppearances[tab.id] ?? PaletteTabAppearance(),
-                                    selected: interaction.moduleID == tab.id)
+        GeometryReader { geometry in
+            let height = PaletteModules.tabHeight(availableHeight: geometry.size.height, count: store.configuration.modules.count)
+            VStack(spacing: 6) {
+                ForEach(store.configuration.modules) { tab in
+                    Button { interaction.activateModule(tab.id) } label: {
+                        PaletteTabLabel(title: tab.title,
+                                        appearance: store.configuration.tabAppearances[tab.id] ?? PaletteTabAppearance(),
+                                        selected: interaction.moduleID == tab.id, height: height)
+                    }
+                    .buttonStyle(.plain).accessibilityLabel("切换到 \(tab.title)")
+                    .accessibilityValue(interaction.moduleID == tab.id ? "已选中" : "")
+                    .help(tab.summary)
                 }
-                .buttonStyle(.plain).accessibilityLabel("切换到 \(tab.title)")
-                .accessibilityValue(interaction.moduleID == tab.id ? "已选中" : "")
-                .help(tab.id == PaletteModules.dock ? "Dock 常用应用" : "全部应用")
-            }
-        }.padding(.top, 72).frame(width: PaletteLayout.tabRailWidth)
+            }.padding(.top, 72)
+            .frame(width: PaletteLayout.tabRailWidth)
+        }.frame(width: PaletteLayout.tabRailWidth)
     }
 
     private var pageControls: some View {

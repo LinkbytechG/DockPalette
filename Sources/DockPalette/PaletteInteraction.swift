@@ -24,14 +24,21 @@ final class PaletteInteraction: ObservableObject {
     var opensOnRelease: Bool { gestureOpeningMode == .release }
     var pointerAtOpen = CGPoint.zero
     var select: ((String) -> Void)?
+    private var refreshModule: ((String) -> Void)?
 
     func connect(to store: ApplicationStore) {
         subscriptions.removeAll()
+        refreshModule = { [weak store] id in
+            if id == PaletteModules.running { store?.refreshRunningApps() }
+        }
         store.$configuration.map(\.items).removeDuplicates().sink { [weak self] items in
             self?.replaceIndex(items, moduleID: PaletteModules.dock)
         }.store(in: &subscriptions)
         store.$catalogItems.removeDuplicates().sink { [weak self] items in
             self?.replaceIndex(items, moduleID: PaletteModules.apps)
+        }.store(in: &subscriptions)
+        store.$runningItems.removeDuplicates().sink { [weak self] items in
+            self?.replaceIndex(items, moduleID: PaletteModules.running)
         }.store(in: &subscriptions)
     }
 
@@ -63,6 +70,7 @@ final class PaletteInteraction: ObservableObject {
         searchFocusID = UUID()
     }
     func activateModule(_ id: String) {
+        refreshModule?(id)
         guard id != moduleID else { return }
         moduleID = id
         query = ""

@@ -313,7 +313,7 @@ struct SettingsView: View {
                 ForEach(Array(store.configuration.modules.enumerated()), id: \.element.id) { index, module in
                     HStack {
                         Text(module.title).font(.headline).frame(width: 54, alignment: .leading)
-                        Text(module.id == PaletteModules.dock ? "Dock 常用应用" : "Launchpad / 全部应用")
+                        Text(module.summary)
                         Spacer()
                         if index == 0 { Text("默认打开").font(.caption).foregroundStyle(.teal) }
                         Button { store.moveModule(module.id, offset: -1) } label: { Image(systemName: "arrow.up") }
@@ -322,7 +322,7 @@ struct SettingsView: View {
                             .disabled(index == store.configuration.modules.count - 1).accessibilityLabel("下移 \(module.title) 标签")
                     }
                 }
-                Text("右侧标签按此顺序从上到下排列。每次呼出打开第一个标签，并清空搜索、回到第一页。面板内可用 ⌘1 / ⌘2 或 Control + Tab 切换标签。")
+                Text("右侧标签按此顺序从上到下排列。每次呼出打开第一项、清空搜索并回到第一页。面板内用 ⌘1 / ⌘2 / ⌘3 或 Control + Tab 切换标签。")
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("标签顺序") }
             Section {
@@ -332,6 +332,11 @@ struct SettingsView: View {
                 Text("点击色块选择颜色，预览和面板立即更新。每个标签可分别设置选中与未选中的底色、文字颜色。恢复默认后随系统深浅色外观显示。")
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("标签颜色") }
+            Section {
+                LabeledContent("运行中", value: "\(store.runningItems.count) 个应用")
+                Text("每次呼出面板、进入 RUN 标签都会刷新；应用启动或退出时也自动更新。包含 Dock 中未固定的运行应用，排除后台服务和仅驻留菜单栏的工具。常用应用沿用 DOCK 列表顺序，其余应用保持已有位置，新开的追加。")
+                    .font(.caption).foregroundStyle(.secondary)
+            } header: { Text("RUN · 运行中") }
             Section {
                 LabeledContent("应用数量", value: "\(store.catalogItems.count)")
                 LabeledContent("来源", value: store.catalogSource)

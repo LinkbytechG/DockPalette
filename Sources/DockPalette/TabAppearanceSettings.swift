@@ -22,10 +22,12 @@ struct PaletteTabLabel: View {
     let title: String
     let appearance: PaletteTabAppearance
     let selected: Bool
+    var width: CGFloat = 36
+    var height: CGFloat = 84
 
     var body: some View {
-        Text(title).font(.system(size: 13, weight: .bold)).fixedSize()
-            .rotationEffect(.degrees(-90)).frame(width: 36, height: 84)
+        Text(title).font(.system(size: width < 36 ? 10 : 13, weight: .bold)).fixedSize()
+            .rotationEffect(.degrees(-90)).frame(width: width, height: height)
             .foregroundStyle(appearance.color(for: selected ? .selectedText : .unselectedText))
             .background(appearance.color(for: selected ? .selectedBackground : .unselectedBackground),
                         in: RoundedRectangle(cornerRadius: 7))
@@ -40,52 +42,48 @@ struct TabAppearanceSettings: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text(module.title).font(.headline)
-                Spacer()
-                Button("恢复默认") { store.resetTabAppearance(module.id) }
-                    .disabled(store.configuration.tabAppearances[module.id] == nil)
-                    .accessibilityLabel("恢复 \(module.title) 默认颜色")
-            }
-            HStack(spacing: 24) {
-                VStack(alignment: .leading, spacing: 20) {
-                    colorRow("选中", background: .selectedBackground, text: .selectedText)
-                    colorRow("未选中", background: .unselectedBackground, text: .unselectedText)
-                }
-                Spacer(minLength: 8)
-                HStack(spacing: 16) {
-                    preview(selected: true)
-                    preview(selected: false)
-                }.accessibilityElement(children: .ignore).accessibilityLabel("\(module.title) 标签颜色预览")
-            }
-        }.padding(.vertical, 6)
+        HStack(spacing: 16) {
+            Text(module.title).font(.headline).frame(width: 44, alignment: .leading)
+            colorRow("选中", background: .selectedBackground, text: .selectedText)
+            colorRow("未选中", background: .unselectedBackground, text: .unselectedText)
+            Spacer(minLength: 4)
+            HStack(spacing: 8) {
+                preview(selected: true)
+                preview(selected: false)
+            }.accessibilityElement(children: .ignore).accessibilityLabel("\(module.title) 标签颜色预览")
+            Button("恢复默认") { store.resetTabAppearance(module.id) }
+                .controlSize(.small).font(.caption)
+                .disabled(store.configuration.tabAppearances[module.id] == nil)
+                .accessibilityLabel("恢复 \(module.title) 默认颜色")
+        }.padding(.vertical, 4)
     }
 
     private func colorRow(_ title: String, background: PaletteTabColorRole, text: PaletteTabColorRole) -> some View {
-        HStack(spacing: 20) {
-            Text(title).foregroundStyle(.secondary).frame(width: 48, alignment: .leading)
-            colorPicker("底色", state: title, role: background)
-            colorPicker("文字", state: title, role: text)
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                colorPicker("底色", state: title, role: background)
+                colorPicker("文字", state: title, role: text)
+            }
         }
     }
 
     private func colorPicker(_ title: String, state: String, role: PaletteTabColorRole) -> some View {
-        HStack(spacing: 8) {
-            Text(title)
+        HStack(spacing: 5) {
+            Text(title).font(.caption)
             TabColorWell(color: Binding(get: { appearance.color(for: role) }, set: { color in
                 guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return }
                 func component(_ value: CGFloat) -> UInt8 { UInt8((min(1, max(0, value)) * 255).rounded()) }
                 store.setTabColor(PaletteRGBColor(red: component(rgb.redComponent), green: component(rgb.greenComponent),
                                                  blue: component(rgb.blueComponent)), for: module.id, role: role)
             }), label: "\(module.title) \(state)\(title)")
-            .frame(width: 46, height: 26)
+            .frame(width: 28, height: 18)
         }
     }
 
     private func preview(selected: Bool) -> some View {
-        VStack(spacing: 6) {
-            PaletteTabLabel(title: module.title, appearance: appearance, selected: selected)
+        VStack(spacing: 3) {
+            PaletteTabLabel(title: module.title, appearance: appearance, selected: selected, width: 24, height: 44)
             Text(selected ? "选中" : "未选中").font(.caption2).foregroundStyle(.secondary)
         }
     }
@@ -97,6 +95,9 @@ private struct TabColorWell: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NearbyColorWell {
         let well = NearbyColorWell()
+        well.controlSize = .mini
+        well.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        well.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
         well.colorWellStyle = .minimal
         well.pulldownTarget = well
         well.pulldownAction = #selector(NearbyColorWell.showPicker)
@@ -114,6 +115,9 @@ private struct TabColorWell: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ well: NearbyColorWell, coordinator: Coordinator) { well.deactivate() }
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NearbyColorWell, context: Context) -> CGSize? {
+        CGSize(width: 28, height: 18)
+    }
     func makeCoordinator() -> Coordinator { Coordinator($color) }
 
     final class Coordinator: NSObject {
@@ -124,6 +128,7 @@ private struct TabColorWell: NSViewRepresentable {
 }
 
 private final class NearbyColorWell: NSColorWell {
+    override var intrinsicContentSize: NSSize { NSSize(width: 28, height: 18) }
     @objc func showPicker() { activate(true) }
 
     override func activate(_ exclusive: Bool) {
