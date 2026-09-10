@@ -36,7 +36,7 @@ public enum ShortcutPreset: String, Codable, CaseIterable, Sendable {
     }
 }
 
-public enum GestureModifier: String, CaseIterable, Sendable {
+public enum GestureModifier: String, Codable, CaseIterable, Sendable {
     case control = "Control", option = "Option", shift = "Shift", command = "Command"
 
     public var symbol: String {
@@ -102,10 +102,12 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
     public var gestureChord: GestureChord = .commandOption
     public var gestureOpeningMode: GestureOpeningMode = .click
     public var columnCount = PaletteLayout.defaultColumns
+    public var activation: ActivationConfiguration?
+    public var activationSettings: ActivationConfiguration { activation ?? .migrating(self) }
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, items, followsDock, shortcut, gestureEnabled, gestureChord, gestureOpeningMode, columnCount
+        case schemaVersion, items, followsDock, shortcut, gestureEnabled, gestureChord, gestureOpeningMode, columnCount, activation
     }
 
     public init(from decoder: Decoder) throws {
@@ -120,5 +122,6 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
         gestureOpeningMode = try values.decodeIfPresent(GestureOpeningMode.self, forKey: .gestureOpeningMode) ?? .click
         columnCount = PaletteLayout.clampedColumnCount(
             try values.decodeIfPresent(Int.self, forKey: .columnCount) ?? PaletteLayout.defaultColumns)
+        activation = try values.decodeIfPresent(ActivationConfiguration.self, forKey: .activation)
     }
 }

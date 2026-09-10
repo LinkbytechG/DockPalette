@@ -4,35 +4,49 @@ import DockPaletteCore
 
 @MainActor
 final class HotKeyController {
-    private var hotKey: EventHotKeyRef?
+    private var hotKeys: [EventHotKeyRef] = []
     private var handler: EventHandlerRef?
-    var onTrigger: (() -> Void)?
+    private var handlerStatus: OSStatus = noErr
+    var onChange: ((UInt32, Bool) -> Void)?
 
     init() {
-        var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
-            guard let context else { return OSStatus(eventNotHandledErr) }
+        var types = [EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+                     EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))]
+        // Receive hotkeys at the dispatcher, before Cocoa's normal application key handling.
+        handlerStatus = InstallEventHandler(GetEventDispatcherTarget(), { _, event, context in
+            guard let context, let event else { return OSStatus(eventNotHandledErr) }
+            var id = EventHotKeyID()
+            guard GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                                    nil, MemoryLayout<EventHotKeyID>.size, nil, &id) == noErr,
+                  id.signature == 0x44504C54 else { return OSStatus(eventNotHandledErr) }
             let controller = Unmanaged<HotKeyController>.fromOpaque(context).takeUnretainedValue()
-            MainActor.assumeIsolated { controller.onTrigger?() }
+            MainActor.assumeIsolated { controller.onChange?(id.id, GetEventKind(event) == kEventHotKeyPressed) }
             return noErr
-        }, 1, &type, Unmanaged.passUnretained(self).toOpaque(), &handler)
+        }, types.count, &types, Unmanaged.passUnretained(self).toOpaque(), &handler)
     }
 
-    func register(_ preset: ShortcutPreset) -> OSStatus {
-        if let hotKey { UnregisterEventHotKey(hotKey); self.hotKey = nil }
-        let modifiers: UInt32
-        switch preset {
-        case .disabled: return noErr
-        case .optionSpace: modifiers = UInt32(optionKey)
-        case .controlOptionSpace: modifiers = UInt32(controlKey | optionKey)
-        case .commandShiftSpace: modifiers = UInt32(cmdKey | shiftKey)
-        }
-        let id = EventHotKeyID(signature: 0x44504C54, id: 1)
-        return RegisterEventHotKey(UInt32(kVK_Space), modifiers, id, GetApplicationEventTarget(), 0, &hotKey)
+    func register(_ input: ActivationInput, id: UInt32) -> OSStatus {
+        guard input.kind == .keyboard, let code = input.code else { return noErr }
+        guard handlerStatus == noErr else { return handlerStatus }
+        var modifiers: UInt32 = 0
+        if input.modifiers.contains(.command) { modifiers |= UInt32(cmdKey) }
+        if input.modifiers.contains(.option) { modifiers |= UInt32(optionKey) }
+        if input.modifiers.contains(.control) { modifiers |= UInt32(controlKey) }
+        if input.modifiers.contains(.shift) { modifiers |= UInt32(shiftKey) }
+        var reference: EventHotKeyRef?
+        let result = RegisterEventHotKey(UInt32(code), modifiers, EventHotKeyID(signature: 0x44504C54, id: id),
+                                         GetEventDispatcherTarget(), 0, &reference)
+        if let reference { hotKeys.append(reference) }
+        return result
+    }
+
+    func unregisterAll() {
+        hotKeys.forEach { UnregisterEventHotKey($0) }
+        hotKeys.removeAll()
     }
 
     deinit {
-        if let hotKey { UnregisterEventHotKey(hotKey) }
+        hotKeys.forEach { UnregisterEventHotKey($0) }
         if let handler { RemoveEventHandler(handler) }
     }
 }

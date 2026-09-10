@@ -7,6 +7,9 @@ import UniformTypeIdentifiers
 final class ApplicationStore: ObservableObject {
     @Published private(set) var configuration = PaletteConfiguration()
     @Published var message: String?
+    @Published var isRecordingActivation = false
+    @Published var activationStatus: String?
+    @Published var mouseAccessNeeded = false
     @Published private(set) var runningBundleIDs = Set<String>()
     let isFirstLaunch: Bool
     private let file: ConfigurationFile
@@ -89,10 +92,13 @@ final class ApplicationStore: ObservableObject {
         persist()
     }
 
-    func setShortcut(_ value: ShortcutPreset) { configuration.shortcut = value; persist() }
-    func setGestureEnabled(_ value: Bool) { configuration.gestureEnabled = value; persist() }
-    func setGestureChord(_ value: GestureChord) { configuration.gestureChord = value; persist() }
     func setGestureOpeningMode(_ value: GestureOpeningMode) { configuration.gestureOpeningMode = value; persist() }
+    func updateActivation(_ change: (inout ActivationConfiguration) -> Void) {
+        var value = configuration.activationSettings
+        change(&value)
+        configuration.activation = value
+        persist()
+    }
     func setColumnCount(_ value: Int) {
         configuration.columnCount = PaletteLayout.clampedColumnCount(value)
         persist()

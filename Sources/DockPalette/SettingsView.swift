@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import SwiftUI
 import UniformTypeIdentifiers
 import DockPaletteCore
@@ -10,6 +11,12 @@ struct SettingsView: View {
     @State private var draggingID: String?
     @State private var confirmImport = false
     @State private var confirmSync = false
+    @State private var recorderTarget: RecorderTarget?
+    private enum RecorderTarget: String, Identifiable {
+        case primary, additional
+        var id: String { rawValue }
+    }
+    private var activation: ActivationConfiguration { store.configuration.activationSettings }
 
     private var filteredItems: [LauncherItem] {
         search.isEmpty ? store.items : store.items.filter { $0.name.localizedCaseInsensitiveContains(search) }
@@ -47,6 +54,14 @@ struct SettingsView: View {
             }
         }
         .frame(minWidth: 700, minHeight: 570)
+        .sheet(item: $recorderTarget, onDismiss: { store.isRecordingActivation = false }) { target in
+            InputRecorderView(allowsMouse: target == .additional, onSave: { input in
+                store.updateActivation {
+                    if target == .primary { $0.customInput = input } else { $0.additionalInput = input }
+                }
+                recorderTarget = nil
+            }, onCancel: { recorderTarget = nil })
+        }
         .alert("重新导入 Dock？", isPresented: $confirmImport) {
             Button("取消", role: .cancel) {}
             Button("重新导入") { store.reimportDock() }
@@ -137,28 +152,82 @@ struct SettingsView: View {
     private var controls: some View {
         Form {
             Section {
-                Toggle("启用按住组合键的手势", isOn: Binding(get: { store.configuration.gestureEnabled }, set: store.setGestureEnabled))
-                Picker("手势组合键", selection: Binding(get: { store.configuration.gestureChord }, set: store.setGestureChord)) {
-                    ForEach(GestureChord.allCases, id: \.self) { Text($0.title).tag($0) }
-                }.disabled(!store.configuration.gestureEnabled)
+                Toggle("启用快捷呼出", isOn: Binding(get: { activation.enabled }, set: { value in store.updateActivation { $0.enabled = value } }))
+                Picker("呼出方案", selection: Binding(get: { activation.preset }, set: { value in store.updateActivation { $0.preset = value } })) {
+                    ForEach(ActivationPreset.allCases, id: \.self) { Text($0.title).tag($0) }
+                }.pickerStyle(.radioGroup).disabled(!activation.enabled)
+                if activation.preset == .custom {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("① 快捷键").font(.caption).foregroundStyle(.secondary)
+                            Text(activation.customInput?.title ?? "尚未录入").lineLimit(2)
+                        }
+                        Spacer()
+                        if activation.customInput != nil {
+                            Button("清除") { store.updateActivation { $0.customInput = nil } }.buttonStyle(.borderless)
+                        }
+                        Button("录入快捷键…") { beginRecording(.primary) }
+                    }.disabled(!activation.enabled)
+                    Picker("② 鼠标动作", selection: Binding(get: { activation.customMouseAction }, set: { value in store.updateActivation { $0.customMouseAction = value } })) {
+                        ForEach(ActivationMouseAction.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }.disabled(!activation.enabled)
+                    Text(activation.customMouseAction == .none
+                         ? "只按录入的快捷键即可呼出，点击图标打开；再按一次收起。"
+                         : "按住录入的快捷键，再完成所选鼠标动作即可呼出。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            } header: { Text("主要呼出方式") }
+            Section {
+                Toggle("启用额外设备按键 / 组合键", isOn: Binding(get: { activation.additionalEnabled }, set: { value in store.updateActivation { $0.additionalEnabled = value } }))
+                    .disabled(!activation.enabled)
+                HStack {
+                    Text(activation.additionalInput?.title ?? "尚未录入").foregroundStyle(activation.additionalInput == nil ? .secondary : .primary)
+                    Spacer()
+                    if activation.additionalInput != nil {
+                        Button("清除") { store.updateActivation { $0.additionalInput = nil } }.buttonStyle(.borderless)
+                    }
+                    Button("录入设备按键…") { beginRecording(.additional) }
+                }.disabled(!activation.enabled || !activation.additionalEnabled)
+                Text("可录入鼠标前进 / 后退键、中键、键盘特殊键或设备映射的快捷键。按一次呼出，点击图标打开；与上方方案同时可用。")
+                    .font(.caption).foregroundStyle(.secondary)
+                DisclosureGroup("设备按键录不到？") {
+                    Text("部分设备软件会接管侧键或媒体键。可在 Logi Options / Options+ 等软件中，把目标按键映射为一个空闲快捷键，再在这里录入该快捷键。不同鼠标的按钮编号可能不同，请按实际按键录入。")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Link("罗技：自定义前进 / 后退按钮", destination: URL(string: "https://support.logi.com/hc/en-sg/articles/360023359813-How-to-customize-mouse-buttons-with-Logitech-Options")!)
+                        .font(.caption)
+                }
+            } header: { Text("额外设备按键（可选）") }
+            Section {
                 Picker("打开方式", selection: Binding(get: { store.configuration.gestureOpeningMode }, set: store.setGestureOpeningMode)) {
                     ForEach(GestureOpeningMode.allCases, id: \.self) { Text($0.title).tag($0) }
-                }.disabled(!store.configuration.gestureEnabled)
-                Text(store.configuration.gestureOpeningMode == .click
-                     ? "按住组合键并移动鼠标呼出，松开后面板保持显示，点击图标打开。Esc 或点击面板外关闭。"
-                     : "按住组合键并移动鼠标呼出，移到图标后松键打开。Esc 取消，松键时未选中图标则关闭。")
+                }.disabled(!activation.enabled || activation.primary?.usesHoldToOpen != true)
+                Text(activation.primary?.usesHoldToOpen != true
+                     ? "按一次展开，点击图标打开；再按一次或 Esc 收起。也支持方向键和 Return。"
+                     : store.configuration.gestureOpeningMode == .click
+                     ? "手势呼出后松开按键，面板保持显示，点击图标打开。Esc 或点击面板外关闭。"
+                     : "手势呼出后继续按住快捷键，移到图标后松键打开；未选中图标则关闭。Esc 取消。")
                     .font(.caption).foregroundStyle(.secondary)
-                Text("如果同时运行 Charmstone，请为两者使用不同的手势组合键。")
+                Text("无鼠标动作和额外设备按键始终使用点击打开。")
                     .font(.caption).foregroundStyle(.secondary)
-            } header: { Text("组合键与鼠标") }
-            Section {
-                Picker("呼出快捷键", selection: Binding(get: { store.configuration.shortcut }, set: store.setShortcut)) {
-                    ForEach(ShortcutPreset.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                Text("按一次展开，点击图标打开；再按一次或 Esc 收起。也支持方向键和 Return。")
-                    .font(.caption).foregroundStyle(.secondary)
-            } header: { Text("普通快捷键（可选）") }
+            } header: { Text("呼出之后") }
+            if let status = store.activationStatus {
+                Section {
+                    Text(status).font(.caption).foregroundStyle(.secondary)
+                    if store.mouseAccessNeeded {
+                        Button("打开辅助功能权限设置…") {
+                            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+                            _ = AXIsProcessTrustedWithOptions(options)
+                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                        }
+                    }
+                } header: { Text("呼出状态") }
+            }
         }.formStyle(.grouped)
+    }
+
+    private func beginRecording(_ target: RecorderTarget) {
+        store.isRecordingActivation = true
+        recorderTarget = target
     }
 
     private var layout: some View {

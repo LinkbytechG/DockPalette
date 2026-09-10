@@ -7,8 +7,7 @@ import DockPaletteCore
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var store: ApplicationStore!
     private var palette: PaletteController!
-    private var hotKey: HotKeyController!
-    private var gesture: GestureController!
+    private var activation: ActivationController!
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
     private var subscriptions = Set<AnyCancellable>()
@@ -22,25 +21,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         store = ApplicationStore()
         palette = PaletteController(store: store)
-        gesture = GestureController()
-        hotKey = HotKeyController()
+        activation = ActivationController()
         palette.onOpenSettings = { [weak self] in self?.showSettings() }
-        palette.onCancelGesture = { [weak self] in self?.gesture.cancel() }
-        hotKey.onTrigger = { [weak self] in self?.palette.toggle() }
-        gesture.onShow = { [weak self] in self?.palette.show(gesture: true) }
-        gesture.onFinish = { [weak self] in self?.palette.finishGesture() }
+        palette.onCancelGesture = { [weak self] in self?.activation.cancel() }
+        activation.onToggle = { [weak self] in self?.palette.toggle() }
+        activation.onShow = { [weak self] in self?.palette.show(gesture: true) }
+        activation.onFinish = { [weak self] in self?.palette.finishGesture() }
+        activation.onStatus = { [weak self] text, needsAccess in
+            guard let store = self?.store else { return }
+            if store.activationStatus != text { store.activationStatus = text }
+            if store.mouseAccessNeeded != needsAccess { store.mouseAccessNeeded = needsAccess }
+        }
         configureApplicationMenu()
         configureMenu()
-        store.$configuration.map(\.shortcut).removeDuplicates().sink { [weak self] shortcut in
-            guard let self else { return }
-            let result = self.hotKey.register(shortcut)
-            if result != noErr {
-                DispatchQueue.main.async { self.store.message = "快捷键 \(shortcut.title) 注册失败（\(result)）。请在“呼出方式”中选择其他组合，菜单栏入口仍可使用。" }
-            }
-        }.store(in: &subscriptions)
-        store.$configuration.map { [$0.gestureEnabled ? "on" : "off", $0.gestureChord.rawValue] }
-            .removeDuplicates().sink { [weak self] values in
-                self?.gesture.configure(enabled: values[0] == "on", chord: GestureChord(rawValue: values[1]) ?? .commandOption)
+        store.$configuration.map(\.activationSettings).removeDuplicates()
+            .combineLatest(store.$isRecordingActivation.removeDuplicates())
+            .sink { [weak self] settings, recording in
+                self?.palette.dismiss()
+                self?.activation.configure(settings, suspended: recording)
             }.store(in: &subscriptions)
 
         if CommandLine.arguments.contains("--show") {
