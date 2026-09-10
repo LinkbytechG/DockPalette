@@ -41,6 +41,23 @@ public enum GestureChord: String, Codable, CaseIterable, Sendable {
     public var title: String { self == .commandOption ? "⌘ + ⌥" : "⌃ + ⌥" }
 }
 
+public enum GestureOpeningMode: String, Codable, CaseIterable, Sendable {
+    case click, release
+
+    public var title: String { self == .click ? "点击打开" : "松键打开" }
+
+    public enum ReleaseAction: Equatable, Sendable {
+        case keepOpen, openSelection, dismiss
+    }
+
+    public func actionOnRelease(hasSelection: Bool) -> ReleaseAction {
+        switch self {
+        case .click: return .keepOpen
+        case .release: return hasSelection ? .openSelection : .dismiss
+        }
+    }
+}
+
 public struct PaletteConfiguration: Codable, Equatable, Sendable {
     public var schemaVersion = 1
     public var items: [LauncherItem] = []
@@ -48,5 +65,22 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
     public var shortcut: ShortcutPreset = .disabled
     public var gestureEnabled = true
     public var gestureChord: GestureChord = .commandOption
+    public var gestureOpeningMode: GestureOpeningMode = .click
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, items, followsDock, shortcut, gestureEnabled, gestureChord, gestureOpeningMode
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try values.decode(Int.self, forKey: .schemaVersion)
+        items = try values.decode([LauncherItem].self, forKey: .items)
+        followsDock = try values.decode(Bool.self, forKey: .followsDock)
+        shortcut = try values.decode(ShortcutPreset.self, forKey: .shortcut)
+        gestureEnabled = try values.decode(Bool.self, forKey: .gestureEnabled)
+        gestureChord = try values.decode(GestureChord.self, forKey: .gestureChord)
+        // 0.1.0 has no opening-mode key. Adopt the new default without replacing the user's list.
+        gestureOpeningMode = try values.decodeIfPresent(GestureOpeningMode.self, forKey: .gestureOpeningMode) ?? .click
+    }
 }

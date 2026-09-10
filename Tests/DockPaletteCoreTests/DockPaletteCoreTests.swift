@@ -97,6 +97,21 @@ final class PaletteLayoutTests: XCTestCase {
 }
 
 final class GestureTests: XCTestCase {
+    func testClickOpeningKeepsPanelAfterReleaseEvenWithHighlightedApp() {
+        var machine = GestureStateMachine()
+        _ = machine.update(chordPressed: true, pointer: .zero)
+        XCTAssertEqual(machine.update(chordPressed: true, pointer: CGPoint(x: 20, y: 0)), .show)
+        XCTAssertEqual(machine.update(chordPressed: false, pointer: CGPoint(x: 20, y: 0)), .finish)
+        // A hovered icon must not become an accidental launch when using the new default.
+        XCTAssertEqual(GestureOpeningMode.click.actionOnRelease(hasSelection: true), .keepOpen)
+        XCTAssertEqual(GestureOpeningMode.click.actionOnRelease(hasSelection: false), .keepOpen)
+    }
+
+    func testReleaseOpeningStillLaunchesSelectionOrClosesEmptyPanel() {
+        XCTAssertEqual(GestureOpeningMode.release.actionOnRelease(hasSelection: true), .openSelection)
+        XCTAssertEqual(GestureOpeningMode.release.actionOnRelease(hasSelection: false), .dismiss)
+    }
+
     func testHoldingKeysAloneNeverOpensOrLaunches() {
         var machine = GestureStateMachine()
         XCTAssertEqual(machine.update(chordPressed: true, pointer: .zero), .none)
@@ -131,6 +146,7 @@ final class ConfigurationTests: XCTestCase {
         XCTAssertEqual(config.shortcut, .disabled)
         XCTAssertTrue(config.gestureEnabled)
         XCTAssertEqual(config.gestureChord, .commandOption)
+        XCTAssertEqual(config.gestureOpeningMode, .click)
         XCTAssertFalse(config.followsDock)
     }
 
@@ -142,8 +158,25 @@ final class ConfigurationTests: XCTestCase {
         var config = PaletteConfiguration()
         config.items = [LauncherItem(name: "B", path: "/Apps/B.app"), LauncherItem(name: "A", path: "/Apps/A.app")]
         config.gestureChord = .controlOption
-        try file.save(config)
-        XCTAssertEqual(try file.load(), config)
+        for mode in GestureOpeningMode.allCases {
+            config.gestureOpeningMode = mode
+            try file.save(config)
+            XCTAssertEqual(try file.load(), config)
+        }
+    }
+
+    func testLegacyConfigurationAdoptsClickOpeningAndPreservesUserChoices() throws {
+        var legacy = PaletteConfiguration()
+        legacy.items = [LauncherItem(name: "B", path: "/Apps/B.app"), LauncherItem(name: "A", path: "/Apps/A.app")]
+        legacy.gestureChord = .controlOption
+        legacy.shortcut = .controlOptionSpace
+        legacy.followsDock = true
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(legacy)) as? [String: Any])
+        object.removeValue(forKey: "gestureOpeningMode")
+        let oldData = try JSONSerialization.data(withJSONObject: object)
+        let restored = try JSONDecoder().decode(PaletteConfiguration.self, from: oldData)
+        XCTAssertEqual(restored, legacy)
+        XCTAssertEqual(restored.gestureOpeningMode, .click)
     }
 
     func testCorruptReadDoesNotReplaceExistingFile() throws {

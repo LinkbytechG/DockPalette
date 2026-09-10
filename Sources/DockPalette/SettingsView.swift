@@ -147,11 +147,16 @@ struct SettingsView: View {
                 Picker("手势组合键", selection: Binding(get: { store.configuration.gestureChord }, set: store.setGestureChord)) {
                     ForEach(GestureChord.allCases, id: \.self) { Text($0.title).tag($0) }
                 }.disabled(!store.configuration.gestureEnabled)
-                Text("按住组合键并移动鼠标，面板出现；移到图标上，松开组合键打开。Esc 取消，松键时未选中图标则关闭。")
+                Picker("打开方式", selection: Binding(get: { store.configuration.gestureOpeningMode }, set: store.setGestureOpeningMode)) {
+                    ForEach(GestureOpeningMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                }.disabled(!store.configuration.gestureEnabled)
+                Text(store.configuration.gestureOpeningMode == .click
+                     ? "按住组合键并移动鼠标呼出，松开后面板保持显示，点击图标打开。Esc 或点击面板外关闭。"
+                     : "按住组合键并移动鼠标呼出，移到图标后松键打开。Esc 取消，松键时未选中图标则关闭。")
                     .font(.caption).foregroundStyle(.secondary)
                 Text("如果同时运行 Charmstone，请为两者使用不同的手势组合键。")
                     .font(.caption).foregroundStyle(.secondary)
-            } header: { Text("移动选择 · 松键确认") }
+            } header: { Text("组合键与鼠标") }
             Section {
                 LabeledContent("显示位置", value: "鼠标所在屏幕，靠近鼠标")
                 LabeledContent("图标布局", value: "固定 5 列，按需增加行")
@@ -163,7 +168,8 @@ struct SettingsView: View {
 
     private var about: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("DockPalette 0.1.0").font(.title2.weight(.semibold))
+            Text("DockPalette \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "开发版")")
+                .font(.title2.weight(.semibold))
             Text("一个为多屏与全屏工作准备的轻量快捷启动面板。")
             Text("应用已运行时切换到应用，未运行时启动。目标窗口保留原有屏幕位置，Space 切换遵循 macOS 与目标应用的行为。")
                 .foregroundStyle(.secondary)

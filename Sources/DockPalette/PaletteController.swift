@@ -67,7 +67,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
         store.refreshDockIfNeeded()
         let pointer = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return }
-        interaction.isGesture = gesture
+        interaction.gestureOpeningMode = gesture ? store.configuration.gestureOpeningMode : nil
         interaction.selectedID = nil
         interaction.keyboardSelectionID = nil
         interaction.pointerAtOpen = pointer
@@ -78,9 +78,13 @@ final class PaletteController: NSObject, NSWindowDelegate {
     }
 
     func finishGesture() {
-        guard panel.isVisible, interaction.isGesture else { return }
-        if let id = interaction.selectedID { launch(id) }
-        else { dismiss() }
+        guard panel.isVisible, let mode = interaction.gestureOpeningMode else { return }
+        switch mode.actionOnRelease(hasSelection: interaction.selectedID != nil) {
+        case .keepOpen: break
+        case .openSelection:
+            if let id = interaction.selectedID { launch(id) }
+        case .dismiss: dismiss()
+        }
     }
 
     func dismiss() {

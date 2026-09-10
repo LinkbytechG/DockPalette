@@ -2,7 +2,7 @@
 
 - Prefer codebase-memory-mcp graph tools for code discovery: search_graph, trace_path, get_code_snippet, query_graph, get_architecture. Fall back to file searches if the graph has insufficient results, or for non-code/configuration text.
 - Read README.md and docs/V1.md for scope. Keep this a native macOS utility with no external runtime dependencies.
-- Default activation is Option + Command plus pointer movement. Option + Space belongs to another user app and must remain unregistered by default.
+- Default activation is Option + Command plus pointer movement, keeping the panel open on key release until an icon is clicked. Release-to-open remains optional. Option + Space belongs to another user app and must remain unregistered by default.
 - Never modify the system Dock preferences or move the system Dock. Dock import/sync is read-only and must preserve the existing launcher list on read failures.
 - Keep application positions stable and preserve user configuration. Do not use the user's live settings for destructive test cases; DOCKPALETTE_DATA_DIR can isolate GUI test state.
 - Validate meaningful changes with `swift test --scratch-path build/swift`; package with `./scripts/build.sh` and inspect the native UI for visual/interaction changes.

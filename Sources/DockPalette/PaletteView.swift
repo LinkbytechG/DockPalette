@@ -7,12 +7,13 @@ final class PaletteInteraction: ObservableObject {
     @Published var selectedID: String?
     @Published var keyboardSelectionID: String?
     @Published var presentationID = UUID()
-    @Published var isGesture = false
+    @Published var gestureOpeningMode: GestureOpeningMode?
+    var opensOnRelease: Bool { gestureOpeningMode == .release }
     var pointerAtOpen = CGPoint.zero
     var select: ((String) -> Void)?
     func hover(_ id: String) {
         let pointer = NSEvent.mouseLocation
-        if isGesture && hypot(pointer.x - pointerAtOpen.x, pointer.y - pointerAtOpen.y) < 4 { return }
+        if opensOnRelease && hypot(pointer.x - pointerAtOpen.x, pointer.y - pointerAtOpen.y) < 4 { return }
         selectedID = id
     }
 }
@@ -63,7 +64,7 @@ struct PaletteView: View {
             Divider().padding(.horizontal, 20)
             HStack(spacing: 6) {
                 Circle().fill(.teal).frame(width: 5, height: 5)
-                Text(interaction.isGesture ? "移动选择 · 松开组合键打开" : "点击打开 · 方向键选择 · ↩ 确认")
+                Text(interaction.opensOnRelease ? "移动选择 · 松开组合键打开" : "点击打开 · 方向键选择 · ↩ 确认")
                 Spacer()
                 Text("esc 关闭").foregroundStyle(.tertiary)
             }
@@ -99,7 +100,7 @@ struct PaletteView: View {
             switch phase {
             case .active: interaction.hover(item.id)
             case .ended:
-                if interaction.isGesture && interaction.selectedID == item.id { interaction.selectedID = nil }
+                if interaction.opensOnRelease && interaction.selectedID == item.id { interaction.selectedID = nil }
             }
         }
         .help(item.name)
