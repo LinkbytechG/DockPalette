@@ -14,6 +14,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
     private var panel: LauncherPanel!
     private var globalClickMonitor: Any?
     private var localMonitor: Any?
+    private var configurationAtOpen: PaletteConfiguration?
     private var windowDrag: (frame: CGRect, pointer: CGPoint)?
     var onOpenSettings: (() -> Void)?
     var onCancelGesture: (() -> Void)?
@@ -43,6 +44,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
             self?.onOpenSettings?()
         })
         interaction.select = { [weak self] id in self?.launch(id) }
+        interaction.didActivateModule = { [weak self] id in self?.resizeForModule(id) }
         globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.dismiss() }
         }
@@ -81,13 +83,36 @@ final class PaletteController: NSObject, NSWindowDelegate {
         let pointer = NSEvent.mouseLocation
         let config = store.configuration
         guard let screen = config.placement.resolvedDisplay(in: store.displays, pointer: pointer) else { return }
-        let layout = PaletteLayout.pagedPresentation(pointer: pointer, visibleFrame: screen.visibleFrame,
-                                                     columns: config.columnCount, rows: config.rowCount, iconSize: config.iconSize,
-                                                     iconSpacing: config.iconSpacing, showsAppNames: config.showsAppNames,
-                                                     position: config.placement.resolvedPosition(on: screen, pointer: pointer), supportsDockSplit: true)
-        interaction.begin(moduleID: target, layout: layout, mode: gesture ? config.gestureOpeningMode : nil, pointer: pointer)
-        panel.setFrame(layout.frame, display: true)
+        configurationAtOpen = config
+        let (app, dock, dockLayout) = presentations(config: config, pointer: pointer, visibleFrame: screen.visibleFrame,
+                                                    position: config.placement.resolvedPosition(on: screen, pointer: pointer))
+        interaction.begin(moduleID: target, layout: app, mode: gesture ? config.gestureOpeningMode : nil, pointer: pointer, dockLayout: dockLayout)
+        panel.setFrame(target == PaletteModules.dock ? dock.frame : app.frame, display: true)
         panel.makeKeyAndOrderFront(nil)
+    }
+
+    private func presentations(config: PaletteConfiguration, pointer: CGPoint, visibleFrame: CGRect, position: PalettePosition)
+        -> (PaletteLayout.PagedPresentation, PaletteLayout.PagedPresentation, PaletteDockLayout) {
+        func presentation(split: Bool) -> PaletteLayout.PagedPresentation {
+            PaletteLayout.pagedPresentation(pointer: pointer, visibleFrame: visibleFrame,
+                                             columns: config.columnCount, rows: config.rowCount, iconSize: config.iconSize,
+                                             iconSpacing: config.iconSpacing, showsAppNames: config.showsAppNames,
+                                             position: position, supportsDockSplit: split,
+                                             fixedRows: config.dockFixedRows, runningRows: config.dockRunningRows)
+        }
+        let app = presentation(split: false), dock = presentation(split: true)
+        let dockLayout = PaletteDockLayout(contentHeight: dock.frame.height - PaletteDockLayout.panelChrome, metrics: dock.metrics,
+                                           fixedRows: config.dockFixedRows, runningRows: config.dockRunningRows)
+        return (app, dock, dockLayout)
+    }
+
+    private func resizeForModule(_ id: String) {
+        guard panel.isVisible, let config = configurationAtOpen, let screen = panel.screen else { return }
+        // Refit on the current screen if the user dragged the panel to another display.
+        let (app, dock, dockLayout) = presentations(config: config, pointer: .zero, visibleFrame: screen.visibleFrame, position: .center)
+        interaction.updateLayouts(app: app, dock: dockLayout)
+        let size = id == PaletteModules.dock ? dock.frame.size : app.frame.size
+        panel.setFrame(PaletteLayout.resizedFrame(panel.frame, size: size, visibleFrame: screen.visibleFrame), display: true)
     }
 
     func finishGesture() {

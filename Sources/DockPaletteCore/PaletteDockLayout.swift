@@ -2,8 +2,10 @@ import Foundation
 
 public enum PaletteGridRegion: String, Sendable { case primary, running }
 
-/// A shared panel keeps its size while the Dock tab divides its content into two pagers.
+/// Each Dock region has an explicit row limit; small displays reduce rows before shrinking icons.
 public struct PaletteDockLayout: Equatable, Sendable {
+    public static let defaultFixedRows = 4
+    public static let defaultRunningRows = 2
     public static let panelChrome: CGFloat = 114
     public static let dividerHeight: CGFloat = 13
     public let fixedHeight: CGFloat
@@ -14,24 +16,38 @@ public struct PaletteDockLayout: Equatable, Sendable {
     public let fixedRows: Int
     public let runningRows: Int
 
-    public static func minimumPanelHeight(metrics: PaletteLayout.GridMetrics) -> CGFloat {
-        panelChrome + dividerHeight + (28 + 12 + metrics.tileHeight) / 0.4
+    public static func preferredPanelHeight(metrics: PaletteLayout.GridMetrics, fixedRows: Int, runningRows: Int) -> CGFloat {
+        let fixed = PaletteLayout.clampedRowCount(fixedRows), running = PaletteLayout.clampedRowCount(runningRows)
+        return panelChrome + dividerHeight + 2 * (28 + 12)
+            + metrics.contentHeight(itemCount: fixed * metrics.columns)
+            + metrics.contentHeight(itemCount: running * metrics.columns)
     }
 
-    public init(contentHeight: CGFloat, metrics requested: PaletteLayout.GridMetrics) {
+    public init(contentHeight: CGFloat, metrics requested: PaletteLayout.GridMetrics,
+                fixedRows requestedFixed: Int = defaultFixedRows, runningRows requestedRunning: Int = defaultRunningRows) {
+        let fixed = PaletteLayout.clampedRowCount(requestedFixed), running = PaletteLayout.clampedRowCount(requestedRunning)
         let available = max(1, contentHeight - Self.dividerHeight)
-        let compact = available < 240
+        let compact = available < 2 * (28 + 12 + requested.tileHeight)
         headerHeight = compact ? 22 : 28
         gridTopInset = compact ? 6 : 12
         let names = requested.showsAppNames && !compact
-        let maximumIcon = max(16, floor(available * 0.4 - headerHeight - gridTopInset - (names ? 44 : 24)))
+        let maximumIcon = max(16, floor((available - 2 * (headerHeight + gridTopInset)) / 2 - (names ? 44 : 24)))
         metrics = PaletteLayout.metrics(columns: requested.columns, iconSize: Int(min(requested.iconSize, maximumIcon)),
                                         iconSpacing: Int(requested.spacing), showsAppNames: names)
-        let minimum = headerHeight + gridTopInset + metrics.tileHeight
-        fixedHeight = min(max(available * 0.6, minimum), max(minimum, available - minimum))
-        runningHeight = max(1, available - fixedHeight)
-        fixedRows = max(1, Int((fixedHeight - headerHeight - gridTopInset + metrics.spacing) / (metrics.tileHeight + metrics.spacing)))
-        runningRows = max(1, Int((runningHeight - headerHeight - gridTopInset + metrics.spacing) / (metrics.tileHeight + metrics.spacing)))
+        let rowBudget = max(2, Int((available - 2 * (headerHeight + gridTopInset) + 2 * metrics.spacing) / (metrics.tileHeight + metrics.spacing)))
+        var fittedFixed = fixed, fittedRunning = running
+        if fixed + running > rowBudget {
+            fittedFixed = min(fixed, max(1, Int((Double(rowBudget) * Double(fixed) / Double(fixed + running)).rounded())))
+            fittedRunning = min(running, max(1, rowBudget - fittedFixed))
+            fittedFixed = min(fixed, max(1, rowBudget - fittedRunning))
+        }
+        self.fixedRows = fittedFixed
+        self.runningRows = fittedRunning
+        let fixedContent = metrics.contentHeight(itemCount: fittedFixed * metrics.columns) + headerHeight + gridTopInset
+        let runningContent = metrics.contentHeight(itemCount: fittedRunning * metrics.columns) + headerHeight + gridTopInset
+        let spare = max(0, available - fixedContent - runningContent)
+        fixedHeight = fixedContent + spare * CGFloat(fittedFixed) / CGFloat(fittedFixed + fittedRunning)
+        runningHeight = runningContent + spare * CGFloat(fittedRunning) / CGFloat(fittedFixed + fittedRunning)
     }
 }
 

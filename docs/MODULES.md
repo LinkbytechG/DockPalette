@@ -24,6 +24,6 @@
 
 ## DOCK 上下分区
 
-`PaletteDockLayout` 根据面板内容高度计算约 60% / 40% 的两个区域，独立计算可放下的整行数量。短面板优先保证各有一行，必要时缩小图标并隐藏名字。APP 保留完整网格及原容量，切换时窗口不跳动。
+`PaletteConfiguration.dockFixedRows / dockRunningRows` 保存独立的两区行数（默认 4 / 2，各 1～20），旧配置缺失时补默认。`PaletteDockLayout` 按指定行数计算区域高度及容量；超出屏幕时减少行数，极短面板才缩小图标并隐藏名字。APP 的 rowCount 独立保留；控制器在每次呼出时计算两种布局，切换标签时保持窗口顶部和水平中心、调整尺寸并避开屏幕边缘，跨屏拖动后按当前屏幕重新适配。
 
-`PaletteInteraction` 用 `PaletteGridRegion` 区分两份结果、页码及当前操作区域，共享查询和单个选中项；重复应用只高亮所选区域。运行列表更新只校正运行区域页码，不改变固定页码或固定选择。统一搜索与每次呼出重置两页，`PaletteDockNavigation` 处理键盘跨分隔线。`PaletteAppPages` 接受 region，滚动会话也带 region 标识；两区复用图标缓存、邻页渲染和鼠标/触控板输入，各自维护位移。
+`PaletteInteraction` 用 `PaletteGridRegion` 区分两份结果、页码及当前操作区域，共享查询和单个选中项；运行索引先经 `RunningAppList.excludingFixed` 按完整固定列表的身份或标准化路径去重，再接受查询，避免搜索别名使重复项回流。固定列表与原始运行列表变化时都重建运行索引。运行列表更新只校正运行区域页码，不改变固定页码或固定选择。统一搜索与每次呼出重置两页，`PaletteDockNavigation` 处理键盘跨分隔线。`PaletteAppPages` 接受 region，滚动会话也带 region 标识；两区复用图标缓存、邻页渲染和鼠标/触控板输入，各自维护位移。

@@ -70,6 +70,7 @@ final class ApplicationStore: ObservableObject {
     }
 
     var items: [LauncherItem] { configuration.items }
+    var unfixedRunningItems: [LauncherItem] { RunningAppList.excludingFixed(runningItems, fixed: items) }
 
     func items(for moduleID: String) -> [LauncherItem] {
         switch moduleID {
@@ -95,6 +96,8 @@ final class ApplicationStore: ObservableObject {
         }
     }
 
+    func setDockFixedRows(_ value: Int) { configuration.dockFixedRows = PaletteLayout.clampedRowCount(value); persist() }
+    func setDockRunningRows(_ value: Int) { configuration.dockRunningRows = PaletteLayout.clampedRowCount(value); persist() }
     func setRowCount(_ value: Int) { configuration.rowCount = PaletteLayout.clampedRowCount(value); persist() }
     func refreshDisplays() { displays = ScreenCatalog.connected() }
 

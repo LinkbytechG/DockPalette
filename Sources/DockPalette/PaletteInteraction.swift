@@ -22,6 +22,9 @@ final class PaletteInteraction: ObservableObject {
     @Published var rows = PaletteLayout.defaultRows
     @Published var isDragging = false
     @Published private(set) var filteredItems: [LauncherItem] = []
+    private var fixedItems: [LauncherItem] = []
+    private var allRunningItems: [LauncherItem] = []
+    var didActivateModule: ((String) -> Void)?
     private var indexes: [String: AppSearchIndex] = [:]
     private var subscriptions = Set<AnyCancellable>()
     private var waitingForWindowMouseUp = false
@@ -61,7 +64,12 @@ final class PaletteInteraction: ObservableObject {
     }
 
     func replaceIndex(_ items: [LauncherItem], moduleID: String) {
-        indexes[moduleID] = AppSearchIndex(items)
+        if moduleID == PaletteModules.dock { fixedItems = items }
+        if moduleID == PaletteModules.running { allRunningItems = items }
+        if moduleID != PaletteModules.running { indexes[moduleID] = AppSearchIndex(items) }
+        if moduleID == PaletteModules.dock || moduleID == PaletteModules.running {
+            indexes[PaletteModules.running] = AppSearchIndex(RunningAppList.excludingFixed(allRunningItems, fixed: fixedItems))
+        }
         if moduleID == self.moduleID || (isSplit && moduleID == PaletteModules.running) { refreshResults() }
     }
 
@@ -89,10 +97,8 @@ final class PaletteInteraction: ObservableObject {
         selectedID = nil
     }
 
-    func begin(moduleID: String, layout: PaletteLayout.PagedPresentation, mode: GestureOpeningMode?, pointer: CGPoint) {
-        fullMetrics = layout.metrics
-        fullRows = layout.rows
-        dockLayout = PaletteDockLayout(contentHeight: layout.frame.height - PaletteDockLayout.panelChrome, metrics: layout.metrics)
+    func begin(moduleID: String, layout: PaletteLayout.PagedPresentation, mode: GestureOpeningMode?, pointer: CGPoint, dockLayout: PaletteDockLayout? = nil) {
+        updateLayouts(app: layout, dock: dockLayout ?? PaletteDockLayout(contentHeight: layout.frame.height - PaletteDockLayout.panelChrome, metrics: layout.metrics))
         gestureOpeningMode = mode
         pointerAtOpen = pointer
         isDragging = false
@@ -106,6 +112,13 @@ final class PaletteInteraction: ObservableObject {
         presentationID = UUID()
         searchFocusID = UUID()
     }
+    func updateLayouts(app: PaletteLayout.PagedPresentation, dock: PaletteDockLayout) {
+        fullMetrics = app.metrics
+        fullRows = app.rows
+        dockLayout = dock
+        configureGrid()
+    }
+
     func activateModule(_ id: String) {
         refreshModule?(id)
         guard id != moduleID else { return }
@@ -116,6 +129,7 @@ final class PaletteInteraction: ObservableObject {
         gestureOpeningMode = nil
         refreshResults()
         searchFocusID = UUID()
+        didActivateModule?(id)
     }
     func updateQuery(_ value: String) {
         guard value != query else { return }

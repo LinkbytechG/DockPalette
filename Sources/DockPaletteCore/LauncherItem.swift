@@ -103,6 +103,8 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
     public var gestureOpeningMode: GestureOpeningMode = .click
     public var columnCount = PaletteLayout.defaultColumns
     public var rowCount = PaletteLayout.defaultRows
+    public var dockFixedRows = PaletteDockLayout.defaultFixedRows
+    public var dockRunningRows = PaletteDockLayout.defaultRunningRows
     public var placement = PalettePlacement()
     public var moduleOrder = PaletteModules.defaultOrder
     public var tabAppearances: [String: PaletteTabAppearance] = [:]
@@ -119,7 +121,7 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, items, followsDock, shortcut, gestureEnabled, gestureChord, gestureOpeningMode, columnCount, activation
-        case iconSize, iconSpacing, showsAppNames, rowCount, moduleOrder, placement, tabAppearances
+        case iconSize, iconSpacing, showsAppNames, rowCount, moduleOrder, placement, tabAppearances, dockFixedRows, dockRunningRows
     }
 
     public init(from decoder: Decoder) throws {
@@ -139,6 +141,8 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
         iconSpacing = PaletteLayout.clampedIconSpacing(try values.decodeIfPresent(Int.self, forKey: .iconSpacing) ?? PaletteLayout.defaultIconSpacing)
         showsAppNames = try values.decodeIfPresent(Bool.self, forKey: .showsAppNames) ?? true
         rowCount = PaletteLayout.clampedRowCount(try values.decodeIfPresent(Int.self, forKey: .rowCount) ?? PaletteLayout.defaultRows)
+        dockFixedRows = PaletteLayout.clampedRowCount(try values.decodeIfPresent(Int.self, forKey: .dockFixedRows) ?? PaletteDockLayout.defaultFixedRows)
+        dockRunningRows = PaletteLayout.clampedRowCount(try values.decodeIfPresent(Int.self, forKey: .dockRunningRows) ?? PaletteDockLayout.defaultRunningRows)
         moduleOrder = PaletteModules.normalizedOrder(try values.decodeIfPresent([String].self, forKey: .moduleOrder) ?? PaletteModules.defaultOrder)
         placement = try values.decodeIfPresent(PalettePlacement.self, forKey: .placement) ?? PalettePlacement()
         tabAppearances = try values.decodeIfPresent([String: PaletteTabAppearance].self, forKey: .tabAppearances) ?? [:]

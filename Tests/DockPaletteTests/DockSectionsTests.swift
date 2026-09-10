@@ -70,10 +70,10 @@ final class DockSectionsTests: XCTestCase {
         }
     }
 
-    func testDuplicateApplicationHighlightsOnlyItsSelectedRegionAndKeyboardCrossesDivider() async {
+    func testKeyboardCrossesDividerBetweenDistinctLists() async {
         await MainActor.run {
             let value = Self.interaction()
-            value.replaceIndex(Self.apps(3), moduleID: PaletteModules.running)
+            value.replaceIndex(Self.apps(3, prefix: "run"), moduleID: PaletteModules.running)
             value.selectIndex(39, in: value.filteredItems)
             value.navigate(horizontal: 1)
             XCTAssertEqual(value.activeRegion, .running)
@@ -103,6 +103,45 @@ final class DockSectionsTests: XCTestCase {
             XCTAssertEqual(value.runningPage, 0)
             XCTAssertEqual(value.filteredItems.count, 40)
             XCTAssertEqual(value.runningFilteredItems.count, 33)
+        }
+    }
+
+    func testFixedDuplicatesStayExcludedEvenWhenSearchOnlyMatchesRunningMetadata() async {
+        await MainActor.run {
+            let value = Self.interaction()
+            let fixed = LauncherItem(name: "Fixed name", path: "/Old/Fixed.app", bundleIdentifier: "example.fixed")
+            let renamed = LauncherItem(name: "Running-only alias", path: "/New/Fixed.app", bundleIdentifier: "example.fixed")
+            let extra = Self.apps(1, prefix: "extra")[0]
+            value.replaceIndex([fixed], moduleID: PaletteModules.dock)
+            value.replaceIndex([renamed, extra], moduleID: PaletteModules.running)
+            XCTAssertEqual(value.runningFilteredItems, [extra])
+            value.updateQuery("Running-only alias")
+            XCTAssertTrue(value.filteredItems.isEmpty)
+            XCTAssertTrue(value.runningFilteredItems.isEmpty)
+            value.updateQuery("")
+            value.replaceIndex([], moduleID: PaletteModules.dock)
+            XCTAssertEqual(value.runningFilteredItems, [renamed, extra])
+            value.replaceIndex([fixed, extra], moduleID: PaletteModules.dock)
+            XCTAssertTrue(value.runningFilteredItems.isEmpty)
+        }
+    }
+
+    func testConfiguredRowsDriveBothPagerCapacities() async {
+        await MainActor.run {
+            let value = Self.interaction()
+            let app = PaletteLayout.pagedPresentation(pointer: .zero, visibleFrame: .init(x: 0, y: 0, width: 1400, height: 1400),
+                                                      columns: 8, rows: 7, iconSize: 66, iconSpacing: 5, showsAppNames: false)
+            let dockHeight = PaletteDockLayout.preferredPanelHeight(metrics: app.metrics, fixedRows: 2, runningRows: 3)
+            let dock = PaletteDockLayout(contentHeight: dockHeight - PaletteDockLayout.panelChrome, metrics: app.metrics, fixedRows: 2, runningRows: 3)
+            value.begin(moduleID: PaletteModules.dock, layout: app, mode: nil, pointer: .zero, dockLayout: dock)
+            XCTAssertEqual(value.capacity(in: .primary), 16)
+            XCTAssertEqual(value.capacity(in: .running), 24)
+            value.turnPage(1, count: 40, in: .primary)
+            value.turnPage(1, count: 33, in: .running)
+            XCTAssertEqual(value.page, 1)
+            XCTAssertEqual(value.runningPage, 1)
+            value.activateModule(PaletteModules.apps)
+            XCTAssertEqual(value.capacity, 56)
         }
     }
 }

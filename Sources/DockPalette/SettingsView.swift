@@ -242,7 +242,19 @@ struct SettingsView: View {
                         Spacer()
                         layoutNameToggle
                     }
-                    Text("预览立即更新，下次呼出生效。行列数决定 APP 一页容量及面板大小；DOCK 在同一面板内按约 60% / 40% 分为固定应用与运行中，各区容纳整行并独立分页。")
+                    Divider()
+                    HStack(alignment: .top, spacing: 20) {
+                        layoutNumberPicker("上方固定行数", selection: Binding(get: { store.configuration.dockFixedRows }, set: store.setDockFixedRows),
+                                           range: PaletteLayout.rowRange, suffix: "行")
+                        layoutNumberPicker("下方运行行数", selection: Binding(get: { store.configuration.dockRunningRows }, set: store.setDockRunningRows),
+                                           range: PaletteLayout.rowRange, suffix: "行")
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("DOCK 每页容量").foregroundStyle(.secondary)
+                            Text("固定 \(store.configuration.dockFixedRows * store.configuration.columnCount) · 运行 \(store.configuration.dockRunningRows * store.configuration.columnCount) 个")
+                                .monospacedDigit()
+                        }.font(.system(size: 12)).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    Text("DOCK 上下分别按行数分配空间，各自翻页；APP 行数单独设置。屏幕放不下时减少实际行数并增加页数，保存的行数不变。修改下次呼出生效。")
                         .font(.caption).foregroundStyle(.secondary)
                     Divider()
                     layoutPreview
@@ -267,7 +279,7 @@ struct SettingsView: View {
 
     private var layoutNumberControls: some View {
         HStack(alignment: .top, spacing: 20) {
-            layoutNumberPicker("每页行数", selection: Binding(get: { store.configuration.rowCount }, set: store.setRowCount),
+            layoutNumberPicker("APP 每页行数", selection: Binding(get: { store.configuration.rowCount }, set: store.setRowCount),
                                range: PaletteLayout.rowRange, suffix: "行")
             layoutNumberPicker("每页列数", selection: Binding(get: { store.configuration.columnCount }, set: store.setColumnCount),
                                range: PaletteLayout.columnRange, suffix: "列")
@@ -333,8 +345,8 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("标签颜色") }
             Section {
-                LabeledContent("运行中", value: "\(store.runningItems.count) 个应用")
-                Text("DOCK 上方约 60% 显示固定列表，下方显示所有运行中的 Dock 应用，两个区域分别翻页，搜索同时筛选。已固定且运行的应用会在下方重复显示。每次呼出、进入 DOCK 或应用启动/退出时刷新运行列表；固定位置保持不变。")
+                LabeledContent("未固定的运行应用", value: "\(store.unfixedRunningItems.count) 个应用")
+                Text("DOCK 上方显示固定列表，下方只显示未固定的运行应用，重复项保留在上方。两个区域分别翻页，搜索同时筛选；行数在“面板布局”中独立设置。每次呼出、进入 DOCK 或应用启动/退出时刷新，固定位置保持不变。")
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("DOCK · 固定与运行中") }
             Section {

@@ -55,4 +55,15 @@ final class RunningAppsTests: XCTestCase {
         }
         XCTAssertEqual(PaletteModules.tabHeight(availableHeight: 550, count: 3), 84)
     }
+
+    func testExclusionUsesBundleIdentityOrStandardizedPathAndKeepsOtherOrder() {
+        let fixed = LauncherItem(name: "Pinned", path: "/Applications/Pinned.app", bundleIdentifier: "test.pinned")
+        let moved = LauncherItem(name: "Renamed", path: "/New/Pinned.app", bundleIdentifier: "test.pinned")
+        let samePathWithoutID = LauncherItem(name: "Other name", path: "/Applications/Sub/../Pinned.app")
+        let sameNameDifferentApp = LauncherItem(name: "Pinned", path: "/Applications/Different.app", bundleIdentifier: "test.different")
+        let running = [c, moved, a, samePathWithoutID, sameNameDifferentApp]
+        XCTAssertEqual(RunningAppList.excludingFixed(running, fixed: [fixed]), [c, a, sameNameDifferentApp])
+        XCTAssertEqual(RunningAppList.excludingFixed(running, fixed: []), running)
+        XCTAssertEqual(RunningAppList.excludingFixed([], fixed: [fixed]), [])
+    }
 }

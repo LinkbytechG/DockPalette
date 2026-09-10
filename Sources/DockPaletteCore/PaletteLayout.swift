@@ -51,7 +51,8 @@ public enum PaletteLayout {
 
     public static func pagedPresentation(pointer: CGPoint, visibleFrame: CGRect, columns: Int, rows: Int,
                                          iconSize: Int, iconSpacing: Int, showsAppNames: Bool,
-                                         position: PalettePosition = .nearPointer, supportsDockSplit: Bool = false) -> PagedPresentation {
+                                         position: PalettePosition = .nearPointer, supportsDockSplit: Bool = false,
+                                         fixedRows: Int = PaletteDockLayout.defaultFixedRows, runningRows: Int = PaletteDockLayout.defaultRunningRows) -> PagedPresentation {
         let safe = visibleFrame.insetBy(dx: min(16, visibleFrame.width / 10), dy: min(16, visibleFrame.height / 10))
         let maximumIconHeight = Int(max(16, safe.height - pagedChromeHeight - (showsAppNames ? 44 : 24)))
         let requested = metrics(columns: columns, iconSize: min(iconSize, maximumIconHeight), iconSpacing: iconSpacing, showsAppNames: showsAppNames)
@@ -64,8 +65,10 @@ public enum PaletteLayout {
         let fitRows = max(1, Int((availableHeight + fitted.spacing) / (fitted.tileHeight + fitted.spacing)))
         let pageRows = min(clampedRowCount(rows), fitRows)
         let width = min(safe.width, max(460, fitted.gridWidth + 40) + tabRailWidth)
-        let minimumHeight = supportsDockSplit ? max(280, PaletteDockLayout.minimumPanelHeight(metrics: fitted)) : 280
-        let height = min(safe.height, max(minimumHeight, CGFloat(pageRows) * fitted.tileHeight + CGFloat(pageRows - 1) * fitted.spacing + pagedChromeHeight))
+        let idealHeight = supportsDockSplit
+            ? PaletteDockLayout.preferredPanelHeight(metrics: fitted, fixedRows: fixedRows, runningRows: runningRows)
+            : CGFloat(pageRows) * fitted.tileHeight + CGFloat(pageRows - 1) * fitted.spacing + pagedChromeHeight
+        let height = min(safe.height, max(280, idealHeight))
         let desired: CGPoint
         switch position {
         case .nearPointer: desired = CGPoint(x: pointer.x - (width - tabRailWidth) / 2, y: pointer.y + 30 - height)
@@ -76,6 +79,14 @@ public enum PaletteLayout {
         let x = min(max(desired.x, safe.minX), safe.maxX - width)
         let y = min(max(desired.y, safe.minY), safe.maxY - height)
         return PagedPresentation(frame: CGRect(x: x, y: y, width: width, height: height), metrics: fitted, rows: pageRows)
+    }
+
+    /// Keep the current top edge and horizontal center when switching between independently sized modules.
+    public static func resizedFrame(_ frame: CGRect, size: CGSize, visibleFrame: CGRect) -> CGRect {
+        let safe = visibleFrame.insetBy(dx: min(16, visibleFrame.width / 10), dy: min(16, visibleFrame.height / 10))
+        let width = min(size.width, safe.width), height = min(size.height, safe.height)
+        return CGRect(x: min(max(frame.midX - width / 2, safe.minX), safe.maxX - width),
+                      y: min(max(frame.maxY - height, safe.minY), safe.maxY - height), width: width, height: height)
     }
 
     public static func clampedIconSize(_ value: Int) -> Int {
