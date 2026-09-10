@@ -37,8 +37,30 @@ public enum AppSearch {
             return terms.allSatisfy { text.contains($0) }
         }
     }
-    private static func normalized(_ value: String) -> String {
+    fileprivate static func normalized(_ value: String) -> String {
         value.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
+    }
+}
+
+/// Build when the catalog changes, not during hover or a page-drag frame.
+public struct AppSearchIndex: Sendable {
+    private let items: [LauncherItem]
+    private let searchableText: [String]
+
+    public init(_ items: [LauncherItem]) {
+        self.items = items
+        searchableText = items.map { item in
+            let filename = URL(fileURLWithPath: item.path).deletingPathExtension().lastPathComponent
+            return AppSearch.normalized(item.name + " " + filename + " " + (item.bundleIdentifier ?? ""))
+        }
+    }
+
+    public func filter(query: String) -> [LauncherItem] {
+        let terms = AppSearch.normalized(query).split(whereSeparator: \.isWhitespace)
+        guard !terms.isEmpty else { return items }
+        return items.indices.compactMap { index in
+            terms.allSatisfy { searchableText[index].contains($0) } ? items[index] : nil
+        }
     }
 }
 

@@ -14,12 +14,14 @@ final class PaletteController: NSObject, NSWindowDelegate {
     private var panel: LauncherPanel!
     private var globalClickMonitor: Any?
     private var localMonitor: Any?
+    private var windowDrag: (frame: CGRect, pointer: CGPoint)?
     var onOpenSettings: (() -> Void)?
     var onCancelGesture: (() -> Void)?
 
     init(store: ApplicationStore) {
         self.store = store
         super.init()
+        interaction.connect(to: store)
         panel = LauncherPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                               backing: .buffered, defer: false)
         panel.title = "DockPalette 快捷启动"
@@ -31,7 +33,8 @@ final class PaletteController: NSObject, NSWindowDelegate {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
-        panel.isMovable = false
+        panel.isMovable = true
+        panel.isMovableByWindowBackground = false
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
         panel.delegate = self
@@ -43,7 +46,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
         globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.dismiss() }
         }
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown]) { [weak self] event in
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .leftMouseDragged, .leftMouseUp, .rightMouseDown]) { [weak self] event in
             let consumed = MainActor.assumeIsolated {
                 guard let self else { return false }
                 return self.handle(event) == nil
@@ -97,6 +100,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
 
     func dismiss() {
         guard panel.isVisible else { return }
+        windowDrag = nil
         panel.orderOut(nil)
         interaction.selectedID = nil
         onCancelGesture?()
@@ -113,6 +117,24 @@ final class PaletteController: NSObject, NSWindowDelegate {
 
     private func handle(_ event: NSEvent) -> NSEvent? {
         guard panel.isVisible else { return event }
+        if event.type == .leftMouseDown, event.window === panel,
+           PaletteWindowDrag.canStart(at: event.locationInWindow, size: panel.frame.size) {
+            windowDrag = (panel.frame, panel.convertPoint(toScreen: event.locationInWindow))
+            interaction.beginWindowDrag()
+            return nil
+        }
+        if let drag = windowDrag {
+            if event.type == .leftMouseDragged {
+                let pointer = panel.convertPoint(toScreen: event.locationInWindow)
+                panel.setFrameOrigin(PaletteWindowDrag.origin(initialFrame: drag.frame, startPointer: drag.pointer, currentPointer: pointer))
+                return nil
+            }
+            if event.type == .leftMouseUp {
+                windowDrag = nil
+                interaction.finishWindowDrag()
+                return nil
+            }
+        }
         if event.type == .rightMouseDown || (event.type == .leftMouseDown && event.window !== panel) {
             dismiss()
             return event

@@ -7,11 +7,9 @@ struct PaletteView: View {
     @ObservedObject var interaction: PaletteInteraction
     let openSettings: () -> Void
     @FocusState private var searchFocused: Bool
-    @State private var dragOffset: CGFloat = 0
-    private var results: [LauncherItem] { interaction.results(in: store) }
+    private var results: [LauncherItem] { interaction.filteredItems }
     private var module: PaletteModule { store.configuration.modules.first { $0.id == interaction.moduleID } ?? PaletteModules.registered[0] }
     private var pageCount: Int { PalettePaging.pageCount(itemCount: results.count, capacity: interaction.capacity) }
-    private var pageIndex: Int { min(interaction.page, pageCount - 1) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -19,7 +17,9 @@ struct PaletteView: View {
                 searchBar
                 Divider().padding(.horizontal, 20)
                 switch module.content {
-                case .applicationGrid: appPages
+                case .applicationGrid:
+                    PaletteAppPages(interaction: interaction, iconCache: store.paletteIcons,
+                                    runningIDs: store.runningBundleIDs, catalogLoading: store.catalogLoading)
                 }
                 pageControls
                 Divider().padding(.horizontal, 20)
@@ -30,15 +30,16 @@ struct PaletteView: View {
             .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.2)))
             tabRail
         }
-        .onChange(of: interaction.presentationID) { _ in dragOffset = 0; searchFocused = true }
+        .onChange(of: interaction.presentationID) { _ in searchFocused = true }
         .onChange(of: interaction.searchFocusID) { _ in searchFocused = true }
-        .onChange(of: results.map(\.id)) { _ in interaction.reconcile(results) }
         .onAppear { searchFocused = true }
     }
 
     private var searchBar: some View {
         HStack(spacing: 12) {
             Image(systemName: "square.grid.3x3.fill").font(.system(size: 22)).foregroundStyle(.teal)
+                .frame(width: 30, height: 36)
+                .overlay(WindowDragHandle())
             HStack(spacing: 6) {
                 TextField(module.searchPlaceholder, text: Binding(get: { interaction.query }, set: interaction.updateQuery))
                     .textFieldStyle(.plain).font(.system(size: 17)).focused($searchFocused)
@@ -51,12 +52,13 @@ struct PaletteView: View {
             Button(action: openSettings) { Image(systemName: "slider.horizontal.3").font(.system(size: 17)) }
                 .buttonStyle(.plain).foregroundStyle(.secondary).help("管理应用与设置").accessibilityLabel("打开设置")
         }.padding(.horizontal, 22).frame(height: 64)
+        .overlay(alignment: .top) { WindowDragHandle().frame(height: 12) }
     }
 
     private var tabRail: some View {
         VStack(spacing: 6) {
             ForEach(store.configuration.modules) { tab in
-                Button { interaction.activateModule(tab.id); dragOffset = 0 } label: {
+                Button { interaction.activateModule(tab.id) } label: {
                     Text(tab.title).font(.system(size: 13, weight: .bold)).fixedSize()
                         .rotationEffect(.degrees(-90)).frame(width: 36, height: 84)
                         .foregroundStyle(interaction.moduleID == tab.id ? Color.white : Color.primary.opacity(0.7))
@@ -68,53 +70,6 @@ struct PaletteView: View {
                 .help(tab.id == PaletteModules.dock ? "Dock 常用应用" : "全部应用")
             }
         }.padding(.top, 72).frame(width: PaletteLayout.tabRailWidth)
-    }
-
-    private var appPages: some View {
-        GeometryReader { geometry in
-            ZStack {
-                if results.isEmpty {
-                    VStack(spacing: 10) {
-                        if interaction.moduleID == PaletteModules.apps && store.catalogLoading { ProgressView() }
-                        Image(systemName: interaction.query.isEmpty ? "square.grid.3x3" : "magnifyingglass")
-                            .font(.system(size: 28)).foregroundStyle(.secondary)
-                        Text(!interaction.query.isEmpty ? "没有匹配的应用" : store.catalogLoading && interaction.moduleID == PaletteModules.apps ? "正在读取应用…" : "这里还没有应用")
-                            .foregroundStyle(.secondary)
-                    }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    ForEach(max(0, pageIndex - 1)...min(pageCount - 1, pageIndex + 1), id: \.self) { page in
-                        pageGrid(page)
-                            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
-                            .offset(x: CGFloat(page - pageIndex) * geometry.size.width + dragOffset)
-                            .accessibilityHidden(page != pageIndex)
-                    }
-                }
-            }
-            .frame(width: geometry.size.width, height: geometry.size.height).contentShape(Rectangle()).clipped()
-            .highPriorityGesture(DragGesture(minimumDistance: 8)
-                .onChanged { value in
-                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                    interaction.isDragging = true
-                    interaction.selectedID = nil
-                    let atEdge = (interaction.page == 0 && value.translation.width > 0) || (interaction.page == pageCount - 1 && value.translation.width < 0)
-                    dragOffset = value.translation.width * (atEdge ? 0.2 : 1)
-                }
-                .onEnded { value in
-                    withAnimation(.easeOut(duration: 0.18)) {
-                        interaction.turnPage(PalettePaging.dragDirection(x: value.translation.width, y: value.translation.height), count: results.count)
-                        dragOffset = 0
-                    }
-                    interaction.finishDrag()
-                })
-        }
-    }
-
-    private func pageGrid(_ page: Int) -> some View {
-        let metrics = interaction.metrics
-        let range = PalettePaging.range(page: page, itemCount: results.count, capacity: interaction.capacity)
-        return LazyVGrid(columns: Array(repeating: GridItem(.fixed(metrics.tileWidth), spacing: metrics.spacing), count: metrics.columns), spacing: metrics.spacing) {
-            ForEach(Array(results[range])) { item in tile(item) }
-        }.frame(width: metrics.gridWidth).padding(.top, 12)
     }
 
     private var pageControls: some View {
@@ -151,25 +106,7 @@ struct PaletteView: View {
                 .font(.system(size: 10)).foregroundStyle(.secondary)
             Text("esc 关闭").font(.system(size: 10)).foregroundStyle(.tertiary)
         }.padding(.horizontal, 20).frame(height: 48)
-    }
-
-    private func tile(_ item: LauncherItem) -> some View {
-        let selected = interaction.selectedID == item.id
-        let running = item.bundleIdentifier.map { store.runningBundleIDs.contains($0) } ?? false
-        return Button { interaction.open(item.id) } label: {
-            PaletteItemContent(icon: store.icon(for: item), name: item.name, running: running, metrics: interaction.metrics, selected: selected)
-                .background(selected ? Color.teal.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 13))
-                .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(selected ? Color.teal.opacity(0.35) : .clear))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onContinuousHover { phase in
-            switch phase {
-            case .active: interaction.hover(item.id)
-            case .ended: if interaction.opensOnRelease && interaction.selectedID == item.id { interaction.selectedID = nil }
-            }
-        }
-        .help(item.name).accessibilityLabel(item.name).accessibilityValue(running ? "正在运行" : "未运行")
+        .overlay(WindowDragHandle())
     }
 }
 

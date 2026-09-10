@@ -1,0 +1,122 @@
+import AppKit
+import SwiftUI
+import DockPaletteCore
+
+/// Offset is local to the page strip. A drag frame does not invalidate the search bar, footer or catalog.
+struct PaletteAppPages: View {
+    @ObservedObject var interaction: PaletteInteraction
+    let iconCache: PaletteIconCache
+    let runningIDs: Set<String>
+    let catalogLoading: Bool
+    @State private var dragOffset: CGFloat = 0
+    private var results: [LauncherItem] { interaction.filteredItems }
+    private var pageCount: Int { PalettePaging.pageCount(itemCount: results.count, capacity: interaction.capacity) }
+    private var pageIndex: Int { min(interaction.page, pageCount - 1) }
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                if results.isEmpty {
+                    VStack(spacing: 10) {
+                        if interaction.moduleID == PaletteModules.apps && catalogLoading { ProgressView() }
+                        Image(systemName: interaction.query.isEmpty ? "square.grid.3x3" : "magnifyingglass")
+                            .font(.system(size: 28)).foregroundStyle(.secondary)
+                        Text(!interaction.query.isEmpty ? "没有匹配的应用" : catalogLoading && interaction.moduleID == PaletteModules.apps ? "正在读取应用…" : "这里还没有应用")
+                            .foregroundStyle(.secondary)
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ForEach(max(0, pageIndex - 1)...min(pageCount - 1, pageIndex + 1), id: \.self) { page in
+                        PalettePageGrid(items: Array(results[PalettePaging.range(page: page, itemCount: results.count, capacity: interaction.capacity)]),
+                                        metrics: interaction.metrics, selectedID: interaction.selectedID,
+                                        runningIDs: runningIDs, iconCache: iconCache, interaction: interaction)
+                            .equatable()
+                            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
+                            .offset(x: CGFloat(page - pageIndex) * geometry.size.width + dragOffset)
+                            .accessibilityHidden(page != pageIndex)
+                    }
+                }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height).contentShape(Rectangle()).clipped()
+            .highPriorityGesture(DragGesture(minimumDistance: 8)
+                .onChanged { value in
+                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                    interaction.beginDrag()
+                    let atEdge = (pageIndex == 0 && value.translation.width > 0) || (pageIndex == pageCount - 1 && value.translation.width < 0)
+                    dragOffset = value.translation.width * (atEdge ? 0.2 : 1)
+                }
+                .onEnded { value in
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        interaction.turnPage(PalettePaging.dragDirection(x: value.translation.width, y: value.translation.height), count: results.count)
+                        dragOffset = 0
+                    }
+                    interaction.finishDrag()
+                })
+        }
+        .onAppear { prepareAdjacentIcons() }
+        .onChange(of: interaction.presentationID) { _ in dragOffset = 0; prepareAdjacentIcons() }
+        .onChange(of: interaction.moduleID) { _ in dragOffset = 0 }
+        .onChange(of: interaction.query) { _ in dragOffset = 0 }
+        .onChange(of: interaction.filteredItems) { _ in prepareAdjacentIcons() }
+        .onChange(of: interaction.page) { _ in prepareAdjacentIcons() }
+    }
+
+    private func prepareAdjacentIcons() {
+        // Explicitly warm neighbors even when LazyVGrid keeps an offscreen page unmaterialized.
+        for page in [pageIndex, pageIndex + 1, pageIndex - 1] where (0..<pageCount).contains(page) {
+            for item in results[PalettePaging.range(page: page, itemCount: results.count, capacity: interaction.capacity)] {
+                _ = iconCache.asset(for: item, size: interaction.metrics.iconSize)
+            }
+        }
+    }
+}
+
+/// SwiftUI reuses the page's contents while only its translation changes.
+private struct PalettePageGrid: View, Equatable {
+    let items: [LauncherItem]
+    let metrics: PaletteLayout.GridMetrics
+    let selectedID: String?
+    let runningIDs: Set<String>
+    let iconCache: PaletteIconCache
+    let interaction: PaletteInteraction
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.items == rhs.items && lhs.metrics == rhs.metrics && lhs.selectedID == rhs.selectedID
+            && lhs.runningIDs == rhs.runningIDs && lhs.iconCache === rhs.iconCache && lhs.interaction === rhs.interaction
+    }
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(metrics.tileWidth), spacing: metrics.spacing), count: metrics.columns), spacing: metrics.spacing) {
+            ForEach(items) { item in tile(item) }
+        }.frame(width: metrics.gridWidth).padding(.top, 12)
+    }
+
+    private func tile(_ item: LauncherItem) -> some View {
+        let selected = selectedID == item.id
+        let running = item.bundleIdentifier.map { runningIDs.contains($0) } ?? false
+        return Button { interaction.open(item.id) } label: {
+            VStack(spacing: 4) {
+                PreparedPaletteIcon(asset: iconCache.asset(for: item, size: metrics.iconSize))
+                    .frame(width: metrics.iconSize, height: metrics.iconSize)
+                    .shadow(color: .black.opacity(0.12), radius: 3, y: 2)
+                if metrics.showsAppNames {
+                    Text(item.name).font(.system(size: 11, weight: selected ? .semibold : .regular))
+                        .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity)
+                }
+                Circle().fill(running ? Color.teal : Color.clear).frame(width: 4, height: 4)
+            }
+            .padding(.horizontal, 4)
+            .frame(width: metrics.tileWidth, height: metrics.tileHeight)
+            .background(selected ? Color.teal.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 13))
+            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(selected ? Color.teal.opacity(0.35) : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onContinuousHover { phase in
+            switch phase {
+            case .active: interaction.hover(item.id)
+            case .ended: if interaction.opensOnRelease && interaction.selectedID == item.id { interaction.selectedID = nil }
+            }
+        }
+        .help(item.name).accessibilityLabel(item.name).accessibilityValue(running ? "正在运行" : "未运行")
+    }
+}

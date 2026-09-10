@@ -22,6 +22,7 @@ final class ApplicationStore: ObservableObject {
     private var syncTimer: Timer?
     private var observers: [NSObjectProtocol] = []
     private var icons: [String: NSImage] = [:]
+    let paletteIcons = PaletteIconCache()
     private var lastDockChange: Date?
     private let dockURL = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Preferences/com.apple.dock.plist")
