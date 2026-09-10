@@ -274,9 +274,7 @@ struct SettingsView: View {
     private func layoutNumberPicker(_ title: String, selection: Binding<Int>, range: ClosedRange<Int>, suffix: String) -> some View {
         HStack(spacing: 6) {
             Text(title).fixedSize()
-            Picker(title, selection: selection) {
-                ForEach(Array(range), id: \.self) { Text("\($0) \(suffix)").tag($0) }
-            }.labelsHidden().pickerStyle(.menu).frame(width: suffix == "列" ? 64 : 76)
+            LayoutNumberControl(title: title, selection: selection, range: range, suffix: suffix)
         }.font(.system(size: 12))
     }
 
