@@ -1,0 +1,192 @@
+import AppKit
+import Combine
+import DockPaletteCore
+import UniformTypeIdentifiers
+
+@MainActor
+final class ApplicationStore: ObservableObject {
+    @Published private(set) var configuration = PaletteConfiguration()
+    @Published var message: String?
+    @Published private(set) var runningBundleIDs = Set<String>()
+    let isFirstLaunch: Bool
+    private let file: ConfigurationFile
+    private var canPersist = true
+    private var syncTimer: Timer?
+    private var observers: [NSObjectProtocol] = []
+    private var icons: [String: NSImage] = [:]
+    private var lastDockChange: Date?
+    private let dockURL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Preferences/com.apple.dock.plist")
+
+    init() {
+        let directory: URL
+        if let override = ProcessInfo.processInfo.environment["DOCKPALETTE_DATA_DIR"] {
+            directory = URL(fileURLWithPath: override, isDirectory: true)
+        } else {
+            directory = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Application Support/DockPalette", isDirectory: true)
+        }
+        file = ConfigurationFile(url: directory.appendingPathComponent("state.json"))
+        isFirstLaunch = !FileManager.default.fileExists(atPath: file.url.path)
+        do {
+            if let saved = try file.load() {
+                configuration = saved
+                configuration.items = LauncherItem.unique(saved.items)
+            } else {
+                try importDock()
+            }
+        } catch {
+            if !isFirstLaunch { canPersist = false }
+            message = isFirstLaunch
+                ? "首次导入未完成：\(error.localizedDescription)"
+                : "配置读取失败，原文件已保留。本次修改不会保存：\(error.localizedDescription)"
+        }
+        refreshRunningApps()
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.refreshRunningApps() }
+            })
+        }
+        syncTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refreshDockIfNeeded() }
+        }
+        syncTimer?.tolerance = 0.5
+    }
+
+    var items: [LauncherItem] { configuration.items }
+
+    func importDock() throws {
+        let parsed = try DockImporter.parse(Data(contentsOf: dockURL))
+        let finder = LauncherItem(name: "访达", path: "/System/Library/CoreServices/Finder.app", bundleIdentifier: "com.apple.finder")
+        let all = LauncherItem.unique([finder] + parsed).filter { $0.bundleIdentifier != Bundle.main.bundleIdentifier }
+        if configuration.items != all {
+            configuration.items = all
+            icons.removeAll()
+            persist()
+        }
+        lastDockChange = try? dockURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+    }
+
+    func reimportDock() {
+        do { try importDock(); message = "已从 Dock 导入 \(items.count) 个应用。" }
+        catch { message = error.localizedDescription }
+    }
+
+    func refreshDockIfNeeded() {
+        guard configuration.followsDock else { return }
+        let modified = try? dockURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        guard modified == nil || modified != lastDockChange else { return }
+        do { try importDock() }
+        catch { message = "Dock 同步暂时失败，已保留现有列表：\(error.localizedDescription)" }
+    }
+
+    func setFollowsDock(_ enabled: Bool) {
+        if enabled {
+            do { try importDock() }
+            catch { message = error.localizedDescription; return }
+        }
+        configuration.followsDock = enabled
+        persist()
+    }
+
+    func setShortcut(_ value: ShortcutPreset) { configuration.shortcut = value; persist() }
+    func setGestureEnabled(_ value: Bool) { configuration.gestureEnabled = value; persist() }
+    func setGestureChord(_ value: GestureChord) { configuration.gestureChord = value; persist() }
+
+    func chooseApplications() {
+        guard !configuration.followsDock else { return }
+        let picker = NSOpenPanel()
+        picker.title = "添加应用"
+        picker.prompt = "添加"
+        picker.allowedContentTypes = [.applicationBundle]
+        picker.canChooseFiles = true
+        picker.canChooseDirectories = false
+        picker.allowsMultipleSelection = true
+        picker.directoryURL = URL(fileURLWithPath: "/Applications")
+        if picker.runModal() == .OK { addApplications(picker.urls) }
+    }
+
+    func addApplications(_ urls: [URL]) {
+        guard !configuration.followsDock else { return }
+        let additions = urls.compactMap { url -> LauncherItem? in
+            guard url.isFileURL, url.pathExtension.lowercased() == "app", let bundle = Bundle(url: url),
+                  bundle.bundleIdentifier != Bundle.main.bundleIdentifier else { return nil }
+            let name = bundle.localizedInfoDictionary?["CFBundleDisplayName"] as? String
+                ?? bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+                ?? FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+            return LauncherItem(name: name, path: url.path, bundleIdentifier: bundle.bundleIdentifier)
+        }
+        let previous = items.count
+        configuration.items = LauncherItem.unique(items + additions)
+        persist()
+        message = "已添加 \(items.count - previous) 个应用。"
+    }
+
+    func remove(_ id: String) {
+        guard !configuration.followsDock else { return }
+        configuration.items.removeAll { $0.id == id }
+        persist()
+    }
+
+    func move(_ id: String, to targetID: String) {
+        guard !configuration.followsDock, id != targetID,
+              let source = items.firstIndex(where: { $0.id == id }),
+              let destination = items.firstIndex(where: { $0.id == targetID }) else { return }
+        let item = configuration.items.remove(at: source)
+        configuration.items.insert(item, at: destination)
+        persist()
+    }
+
+    func move(_ id: String, offset: Int) {
+        guard let index = items.firstIndex(where: { $0.id == id }), items.indices.contains(index + offset) else { return }
+        move(id, to: items[index + offset].id)
+    }
+
+    func resolvedURL(for item: LauncherItem) -> URL? {
+        let original = URL(fileURLWithPath: item.path)
+        if FileManager.default.fileExists(atPath: item.path) { return original }
+        return item.bundleIdentifier.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
+    }
+
+    func icon(for item: LauncherItem) -> NSImage {
+        if let cached = icons[item.id] { return cached }
+        let image = resolvedURL(for: item).map { NSWorkspace.shared.icon(forFile: $0.path) }
+            ?? NSImage(named: NSImage.applicationIconName) ?? NSImage(size: NSSize(width: 48, height: 48))
+        icons[item.id] = image
+        return image
+    }
+
+    func launch(_ item: LauncherItem) {
+        guard let url = resolvedURL(for: item) else {
+            showLaunchError("找不到“\(item.name)”。请在管理应用中移除旧条目并重新添加。")
+            return
+        }
+        let options = NSWorkspace.OpenConfiguration()
+        options.activates = true
+        options.addsToRecentItems = false
+        NSWorkspace.shared.openApplication(at: url, configuration: options) { [weak self] _, error in
+            guard let error else { return }
+            Task { @MainActor in self?.showLaunchError("无法打开“\(item.name)”：\(error.localizedDescription)") }
+        }
+    }
+
+    private func showLaunchError(_ text: String) {
+        message = text
+        let alert = NSAlert()
+        alert.messageText = "应用未能打开"
+        alert.informativeText = text
+        alert.addButton(withTitle: "好")
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+    }
+
+    private func refreshRunningApps() {
+        runningBundleIDs = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+    }
+
+    private func persist() {
+        guard canPersist else { return }
+        do { try file.save(configuration) }
+        catch { message = "配置未能保存：\(error.localizedDescription)" }
+    }
+}
