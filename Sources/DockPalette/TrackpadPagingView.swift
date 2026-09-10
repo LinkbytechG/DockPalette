@@ -63,7 +63,7 @@ struct TrackpadPagingView: NSViewRepresentable {
                   !isHiddenOrHasHiddenAncestor,
                   bounds.contains(convert(event.locationInWindow, from: nil)),
                   NSEvent.pressedMouseButtons & 1 == 0 else {
-                if tracker.isHorizontal { update?(.finished(0)) }
+                if tracker.isHorizontal { update?(.finished(.init(cancelled: true))) }
                 reset()
                 return event
             }
@@ -75,11 +75,11 @@ struct TrackpadPagingView: NSViewRepresentable {
             else if event.phase.contains(.began) { phase = .began }
             else if event.phase.contains(.mayBegin) { phase = .mayBegin }
             else { phase = event.phase.isEmpty ? .unphased : .changed }
-            if (phase == .began || phase == .mayBegin) && tracker.isHorizontal { update?(.finished(0)) }
+            if (phase == .began || phase == .mayBegin) && tracker.isHorizontal { update?(.finished(.init(cancelled: true))) }
             quietTimer?.invalidate()
             quietTimer = nil
             let scale = event.hasPreciseScrollingDeltas ? 1.0 : 12.0
-            let result = tracker.receive(x: event.scrollingDeltaX * scale, y: event.scrollingDeltaY * scale, phase: phase)
+            let result = tracker.receive(x: event.scrollingDeltaX * scale, y: event.scrollingDeltaY * scale, phase: phase, timestamp: event.timestamp)
             if result != .ignored { update?(result) }
             if phase == .unphased {
                 // A conventional horizontal wheel has no finger-up event. Coalesce its burst.

@@ -2,83 +2,144 @@ import AppKit
 import SwiftUI
 import DockPaletteCore
 
-/// Offset is local to the page strip. A drag frame does not invalidate the search bar, footer or catalog.
+/// Keep the continuous page position separate from the committed page and the cached grid contents.
 struct PaletteAppPages: View {
     @Environment(\.paletteTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var interaction: PaletteInteraction
     let iconCache: PaletteIconCache
     let runningIDs: Set<String>
     let catalogLoading: Bool
     var region: PaletteGridRegion = .primary
     var topInset: CGFloat = 12
-    @State private var dragOffset: CGFloat = 0
+    @State private var motion = PalettePageMotion()
     @State private var isScrolling = false
+    @State private var mouseAxis: Bool?
+    @State private var mouseVelocity = PaletteDragVelocity()
     @State private var scrollContentRevision = UUID()
     private var results: [LauncherItem] { interaction.items(in: region) }
     private var capacity: Int { interaction.capacity(in: region) }
     private var pageCount: Int { PalettePaging.pageCount(itemCount: results.count, capacity: capacity) }
     private var pageIndex: Int { min(interaction.page(in: region), pageCount - 1) }
+    private var now: Double { Date.timeIntervalSinceReferenceDate }
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack {
-                if results.isEmpty {
-                    VStack(spacing: 10) {
-                        if interaction.moduleID == PaletteModules.apps && catalogLoading { ProgressView() }
-                        Image(systemName: interaction.query.isEmpty ? "square.grid.3x3" : "magnifyingglass")
-                            .font(.system(size: 28)).foregroundStyle(.secondary)
-                        Text(!interaction.query.isEmpty ? "没有匹配的应用" : catalogLoading && interaction.moduleID == PaletteModules.apps ? "正在读取应用…" : region == .running ? "当前没有运行中的 Dock 应用" : "这里还没有应用")
-                            .foregroundStyle(.secondary)
-                    }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    ForEach(max(0, pageIndex - 1)...min(pageCount - 1, pageIndex + 1), id: \.self) { page in
-                        PalettePageGrid(items: Array(results[PalettePaging.range(page: page, itemCount: results.count, capacity: capacity)]),
-                                        metrics: interaction.metrics, selectedID: interaction.selection(in: region),
-                                        runningIDs: runningIDs, iconCache: iconCache, interaction: interaction, region: region, topInset: topInset, theme: theme)
-                            .equatable()
-                            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
-                            .offset(x: CGFloat(page - pageIndex) * geometry.size.width + dragOffset)
-                            .accessibilityHidden(page != pageIndex)
+            PaletteMotionTimeline(motion: motion, onFrame: finishFrame) { position in
+                ZStack {
+                    if results.isEmpty {
+                        VStack(spacing: 10) {
+                            if interaction.moduleID == PaletteModules.apps && catalogLoading { ProgressView() }
+                            Image(systemName: interaction.query.isEmpty ? "square.grid.3x3" : "magnifyingglass")
+                                .font(.system(size: 28)).foregroundStyle(.secondary)
+                            Text(!interaction.query.isEmpty ? "没有匹配的应用" : catalogLoading && interaction.moduleID == PaletteModules.apps ? "正在读取应用…" : region == .running ? "当前没有运行中的 Dock 应用" : "这里还没有应用")
+                                .foregroundStyle(.secondary)
+                        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        ForEach(PalettePageMotion.visiblePages(position: position, pageCount: pageCount), id: \.self) { page in
+                            PalettePageGrid(items: Array(results[PalettePaging.range(page: page, itemCount: results.count, capacity: capacity)]),
+                                            metrics: interaction.metrics, selectedID: interaction.selection(in: region),
+                                            runningIDs: runningIDs, iconCache: iconCache, interaction: interaction, region: region, topInset: topInset, theme: theme)
+                                .equatable()
+                                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
+                                .offset(x: (Double(page) - position) * geometry.size.width)
+                                .accessibilityHidden(page != pageIndex)
+                        }
                     }
                 }
+                .frame(width: geometry.size.width, height: geometry.size.height)
             }
             .frame(width: geometry.size.width, height: geometry.size.height).contentShape(Rectangle()).clipped()
             .background(TrackpadPagingView(contextID: .init(presentation: interaction.presentationID,
                                                            module: interaction.moduleID + "." + region.rawValue, query: interaction.query,
                                                            contentRevision: scrollContentRevision),
-                                          enabled: pageCount > 1 && (!interaction.isDragging || isScrolling)) { update in
+                                          enabled: pageCount > 1 && (!interaction.isDragging || interaction.activeRegion == region)) { update in
                 handleScroll(update, width: geometry.size.width)
             })
             .highPriorityGesture(DragGesture(minimumDistance: 8)
                 .onChanged { value in
-                    guard !isScrolling else { return }
-                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                    interaction.beginDrag(in: region)
-                    let atEdge = (pageIndex == 0 && value.translation.width > 0) || (pageIndex == pageCount - 1 && value.translation.width < 0)
-                    dragOffset = value.translation.width * (atEdge ? 0.2 : 1)
+                    guard !isScrolling, !interaction.isDragging || interaction.activeRegion == region else { return }
+                    if mouseAxis == nil {
+                        if abs(value.translation.width) > abs(value.translation.height) * 1.2 { mouseAxis = true }
+                        else if abs(value.translation.height) > abs(value.translation.width) * 1.2 { mouseAxis = false }
+                    }
+                    guard mouseAxis == true else { return }
+                    if !motion.isDragging {
+                        beginMotion()
+                        mouseVelocity = PaletteDragVelocity()
+                    }
+                    mouseVelocity.add(position: value.translation.width, at: value.time.timeIntervalSinceReferenceDate)
+                    motion.drag(translation: value.translation.width, width: geometry.size.width, pageCount: pageCount)
                 }
                 .onEnded { value in
-                    guard !isScrolling else { return }
-                    withAnimation(.easeOut(duration: 0.2)) {
-                        interaction.turnPage(PalettePaging.dragDirection(x: value.translation.width, y: value.translation.height), count: results.count, in: region)
-                        dragOffset = 0
-                    }
-                    interaction.finishDrag()
+                    defer { mouseAxis = nil }
+                    guard !isScrolling, mouseAxis == true, motion.isDragging else { return }
+                    let time = value.time.timeIntervalSinceReferenceDate
+                    mouseVelocity.add(position: value.translation.width, at: time)
+                    motion.drag(translation: value.translation.width, width: geometry.size.width, pageCount: pageCount)
+                    settle(velocity: mouseVelocity.velocity(at: time), width: geometry.size.width)
                 })
+            .onChange(of: geometry.size) { _ in resetMotion() }
         }
-        .onAppear { prepareAdjacentIcons() }
-        .onChange(of: interaction.presentationID) { _ in resetScroll(); prepareAdjacentIcons() }
-        .onChange(of: interaction.moduleID) { _ in resetScroll() }
-        .onChange(of: interaction.query) { _ in resetScroll() }
-        .onChange(of: results) { _ in resetScroll(); prepareAdjacentIcons() }
-        .onChange(of: interaction.metrics) { _ in resetScroll(); prepareAdjacentIcons() }
-        .onChange(of: pageIndex) { _ in resetScroll(); prepareAdjacentIcons() }
+        .onAppear { resetMotion(); prepareAdjacentIcons() }
+        .onDisappear { resetMotion() }
+        .onChange(of: interaction.presentationID) { _ in resetMotion(); prepareAdjacentIcons() }
+        .onChange(of: interaction.moduleID) { _ in resetMotion() }
+        .onChange(of: interaction.query) { _ in resetMotion() }
+        .onChange(of: results) { _ in resetMotion(); prepareAdjacentIcons() }
+        .onChange(of: interaction.metrics) { _ in resetMotion(); prepareAdjacentIcons() }
+        .onChange(of: pageIndex) { page in
+            // A gesture commits only after settling. Keyboard/buttons may retarget an in-flight spring.
+            if motion.targetPage != page {
+                scrollContentRevision = UUID()
+                isScrolling = false
+                mouseAxis = nil
+                motion.move(to: page, at: now, pageCount: pageCount)
+                if reduceMotion { motion.reset(page: page) }
+            }
+            prepareAdjacentIcons()
+        }
     }
 
-    private func resetScroll() {
+    private func beginMotion() {
+        interaction.gestureOpeningMode = nil
+        interaction.beginDrag(in: region)
+        motion.beginDrag(at: now, pageCount: pageCount)
+    }
+
+    private func resetMotion() {
+        if motion.isActive && interaction.isDragging && interaction.activeRegion == region { interaction.finishDrag() }
+        motion.reset(page: pageIndex)
+        isScrolling = false
+        mouseAxis = nil
+        mouseVelocity = PaletteDragVelocity()
         scrollContentRevision = UUID()
-        dragOffset = 0
-        if isScrolling { isScrolling = false; interaction.finishDrag() }
+    }
+
+    private func settle(velocity: Double, width: CGFloat, cancelled: Bool = false) {
+        motion.release(velocity: velocity, width: width, pageCount: pageCount, at: now, cancelled: cancelled)
+        isScrolling = false
+        if reduceMotion {
+            motion.reset(page: motion.targetPage)
+            commitMotion()
+        }
+        prepareAdjacentIcons(around: motion.targetPage)
+    }
+
+    private func finishFrame(at time: Double) {
+        // A failed completion check must not write @State and invalidate the entire pager each frame.
+        var completed = motion
+        if completed.finishIfSettled(at: time) {
+            motion = completed
+            commitMotion()
+        }
+    }
+
+    private func commitMotion() {
+        if motion.targetPage != pageIndex {
+            interaction.turnPage(motion.targetPage - pageIndex, count: results.count, in: region)
+        }
+        if interaction.isDragging && interaction.activeRegion == region { interaction.finishDrag(suppression: 0.04) }
     }
 
     private func handleScroll(_ update: PaletteScrollPaging.Update, width: CGFloat) {
@@ -87,26 +148,19 @@ struct PaletteAppPages: View {
         case .tracking(let x):
             if !isScrolling {
                 isScrolling = true
-                interaction.gestureOpeningMode = nil
-                interaction.beginDrag(in: region)
+                beginMotion()
             }
-            let atEdge = (pageIndex == 0 && x > 0) || (pageIndex == pageCount - 1 && x < 0)
-            dragOffset = min(max(x, -width), width) * (atEdge ? 0.2 : 1)
-        case .finished(let direction):
-            guard isScrolling || direction != 0 else { return }
-            interaction.gestureOpeningMode = nil
-            withAnimation(.easeOut(duration: 0.2)) {
-                interaction.turnPage(direction, count: results.count, in: region)
-                dragOffset = 0
-            }
-            isScrolling = false
-            interaction.finishDrag()
+            motion.drag(translation: x, width: width, pageCount: pageCount)
+        case .finished(let release):
+            guard isScrolling else { return }
+            if !release.cancelled { motion.drag(translation: release.translation, width: width, pageCount: pageCount) }
+            settle(velocity: release.velocity, width: width, cancelled: release.cancelled)
         }
     }
 
-    private func prepareAdjacentIcons() {
-        // Explicitly warm neighbors even when LazyVGrid keeps an offscreen page unmaterialized.
-        for page in [pageIndex, pageIndex + 1, pageIndex - 1] where (0..<pageCount).contains(page) {
+    private func prepareAdjacentIcons(around target: Int? = nil) {
+        let center = target ?? pageIndex
+        for page in [center, center + 1, center - 1] where (0..<pageCount).contains(page) {
             for item in results[PalettePaging.range(page: page, itemCount: results.count, capacity: capacity)] {
                 _ = iconCache.asset(for: item, size: interaction.metrics.iconSize)
             }

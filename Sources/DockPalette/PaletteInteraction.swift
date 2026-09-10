@@ -212,11 +212,11 @@ final class PaletteInteraction: ObservableObject {
         }
         return !isDragging && Date() >= suppressLaunchUntil
     }
-    func finishDrag() {
+    func finishDrag(suppression: TimeInterval = 0.2) {
         isDragging = false
         if selectedID != nil { selectedID = nil }
         pointerAtOpen = NSEvent.mouseLocation
-        suppressLaunchUntil = Date().addingTimeInterval(0.2)
+        suppressLaunchUntil = Date().addingTimeInterval(suppression)
     }
     func open(_ id: String, in region: PaletteGridRegion? = nil) {
         guard allowsPointerInteraction else { return }
