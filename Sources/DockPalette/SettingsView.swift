@@ -326,6 +326,13 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("标签顺序") }
             Section {
+                ForEach(store.configuration.modules) { module in
+                    TabAppearanceSettings(store: store, module: module)
+                }
+                Text("点击色块选择颜色，预览和面板立即更新。每个标签可分别设置选中与未选中的底色、文字颜色。恢复默认后随系统深浅色外观显示。")
+                    .font(.caption).foregroundStyle(.secondary)
+            } header: { Text("标签颜色") }
+            Section {
                 LabeledContent("应用数量", value: "\(store.catalogItems.count)")
                 LabeledContent("来源", value: store.catalogSource)
                 Button(store.catalogLoading ? "正在刷新…" : "刷新应用列表") { store.refreshCatalog(force: true) }

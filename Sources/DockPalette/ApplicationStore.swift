@@ -175,6 +175,20 @@ final class ApplicationStore: ObservableObject {
     func setIconSpacing(_ value: Int) { configuration.iconSpacing = PaletteLayout.clampedIconSpacing(value); persist() }
     func setShowsAppNames(_ value: Bool) { configuration.showsAppNames = value; persist() }
 
+    func setTabColor(_ color: PaletteRGBColor, for moduleID: String, role: PaletteTabColorRole) {
+        var appearance = configuration.tabAppearances[moduleID] ?? PaletteTabAppearance()
+        guard appearance[role] != color else { return }
+        appearance[role] = color
+        configuration.tabAppearances[moduleID] = appearance
+        persist()
+    }
+
+    func resetTabAppearance(_ moduleID: String) {
+        guard configuration.tabAppearances[moduleID] != nil else { return }
+        configuration.tabAppearances.removeValue(forKey: moduleID)
+        persist()
+    }
+
     func chooseApplications() {
         guard !configuration.followsDock else { return }
         let picker = NSOpenPanel()

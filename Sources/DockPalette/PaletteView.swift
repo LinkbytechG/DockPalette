@@ -59,11 +59,9 @@ struct PaletteView: View {
         VStack(spacing: 6) {
             ForEach(store.configuration.modules) { tab in
                 Button { interaction.activateModule(tab.id) } label: {
-                    Text(tab.title).font(.system(size: 13, weight: .bold)).fixedSize()
-                        .rotationEffect(.degrees(-90)).frame(width: 36, height: 84)
-                        .foregroundStyle(interaction.moduleID == tab.id ? Color.white : Color.primary.opacity(0.7))
-                        .background(interaction.moduleID == tab.id ? Color.teal : Color(nsColor: .windowBackgroundColor).opacity(0.95),
-                                    in: RoundedRectangle(cornerRadius: 7))
+                    PaletteTabLabel(title: tab.title,
+                                    appearance: store.configuration.tabAppearances[tab.id] ?? PaletteTabAppearance(),
+                                    selected: interaction.moduleID == tab.id)
                 }
                 .buttonStyle(.plain).accessibilityLabel("切换到 \(tab.title)")
                 .accessibilityValue(interaction.moduleID == tab.id ? "已选中" : "")

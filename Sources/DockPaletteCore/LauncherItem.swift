@@ -105,6 +105,7 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
     public var rowCount = PaletteLayout.defaultRows
     public var placement = PalettePlacement()
     public var moduleOrder = PaletteModules.defaultOrder
+    public var tabAppearances: [String: PaletteTabAppearance] = [:]
     public var modules: [PaletteModule] { PaletteModules.ordered(moduleOrder) }
     public var iconSize = PaletteLayout.defaultIconSize
     public var iconSpacing = PaletteLayout.defaultIconSpacing
@@ -118,7 +119,7 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, items, followsDock, shortcut, gestureEnabled, gestureChord, gestureOpeningMode, columnCount, activation
-        case iconSize, iconSpacing, showsAppNames, rowCount, moduleOrder, placement
+        case iconSize, iconSpacing, showsAppNames, rowCount, moduleOrder, placement, tabAppearances
     }
 
     public init(from decoder: Decoder) throws {
@@ -140,5 +141,6 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
         rowCount = PaletteLayout.clampedRowCount(try values.decodeIfPresent(Int.self, forKey: .rowCount) ?? PaletteLayout.defaultRows)
         moduleOrder = PaletteModules.normalizedOrder(try values.decodeIfPresent([String].self, forKey: .moduleOrder) ?? PaletteModules.defaultOrder)
         placement = try values.decodeIfPresent(PalettePlacement.self, forKey: .placement) ?? PalettePlacement()
+        tabAppearances = try values.decodeIfPresent([String: PaletteTabAppearance].self, forKey: .tabAppearances) ?? [:]
     }
 }
