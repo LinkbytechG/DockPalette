@@ -18,4 +18,22 @@ final class ThemeAppearanceTests: XCTestCase {
             XCTAssertEqual(PaletteTheme().color, .teal)
         }
     }
+
+    func testRunningIndicatorAndAccentResolveIndependently() async {
+        await MainActor.run {
+            let accent = PaletteRGBColor(red: 0, green: 100, blue: 255)
+            let dot = PaletteRGBColor(red: 255, green: 128, blue: 0)
+            var theme = PaletteTheme(accent: accent)
+            XCTAssertEqual(theme.indicatorColor, .teal)
+            theme.runningDotColor = dot
+            XCTAssertEqual(theme.color, accent.color)
+            XCTAssertEqual(theme.indicatorColor, dot.color)
+            XCTAssertEqual(PaletteTabAppearance().color(for: .selectedBackground, theme: theme), accent.color)
+            theme.accent = nil
+            XCTAssertEqual(theme.color, .teal)
+            XCTAssertEqual(theme.indicatorColor, dot.color)
+            theme.runningDotColor = nil
+            XCTAssertEqual(theme.indicatorColor, .teal)
+        }
+    }
 }

@@ -181,6 +181,7 @@ final class ApplicationStore: ObservableObject {
     func setShowsAppNames(_ value: Bool) { configuration.showsAppNames = value; persist() }
 
     func setThemeColor(_ color: PaletteRGBColor) { configuration.theme.accent = color; persist() }
+    func setRunningDotColor(_ color: PaletteRGBColor) { configuration.theme.runningDotColor = color; persist() }
     func setRunningDotSize(_ value: Int) { configuration.theme.setDotSize(value); persist() }
     func resetTheme() { configuration.theme = PaletteTheme(); persist() }
 

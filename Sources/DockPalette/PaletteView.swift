@@ -42,7 +42,7 @@ struct PaletteView: View {
 
     private var searchBar: some View {
         HStack(spacing: 12) {
-            Image(systemName: "square.grid.3x3.fill").font(.system(size: 22)).foregroundStyle(theme.color)
+            Image(systemName: "square.grid.3x3.fill").font(.system(size: 22)).foregroundStyle(.teal)
                 .frame(width: 30, height: 36)
                 .overlay(WindowDragHandle())
             HStack(spacing: 6) {

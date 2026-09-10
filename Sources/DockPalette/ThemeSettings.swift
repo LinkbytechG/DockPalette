@@ -16,6 +16,7 @@ extension PaletteRGBColor {
 
 extension PaletteTheme {
     var color: Color { accent?.color ?? .teal }
+    var indicatorColor: Color { runningDotColor?.color ?? .teal }
 }
 
 private struct PaletteThemeKey: EnvironmentKey {
@@ -40,7 +41,7 @@ struct RunningAppIndicator: View {
     let theme: PaletteTheme
 
     var body: some View {
-        Circle().fill(running ? theme.color : .clear)
+        Circle().fill(running ? theme.indicatorColor : .clear)
             .frame(width: CGFloat(theme.dotSize), height: CGFloat(theme.dotSize))
             .accessibilityHidden(true)
     }
@@ -54,10 +55,17 @@ struct ThemeSettings: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 24) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("圆点 / 主题颜色").foregroundStyle(.secondary)
+                    Text("主题颜色").foregroundStyle(.secondary)
                     PaletteColorWell(color: Binding(get: { theme.color }, set: { color in
                         if let rgb = PaletteRGBColor(color) { store.setThemeColor(rgb) }
-                    }), label: "圆点 / 主题颜色")
+                    }), label: "主题颜色")
+                    .frame(width: 28, height: 18).frame(height: 30)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("运行圆点颜色").foregroundStyle(.secondary)
+                    PaletteColorWell(color: Binding(get: { theme.indicatorColor }, set: { color in
+                        if let rgb = PaletteRGBColor(color) { store.setRunningDotColor(rgb) }
+                    }), label: "运行圆点颜色")
                     .frame(width: 28, height: 18).frame(height: 30)
                 }
                 VStack(alignment: .leading, spacing: 6) {
@@ -70,7 +78,7 @@ struct ThemeSettings: View {
                     if let item = store.items.first {
                         Image(nsImage: store.icon(for: item)).resizable().frame(width: 30, height: 30)
                     } else {
-                        Image(systemName: "app.fill").font(.system(size: 30)).foregroundStyle(theme.color)
+                        Image(systemName: "app.fill").font(.system(size: 30)).foregroundStyle(.teal)
                     }
                     RunningAppIndicator(running: true, theme: theme)
                 }.frame(width: 48, height: 54)
@@ -79,7 +87,7 @@ struct ThemeSettings: View {
                     .controlSize(.small).disabled(theme == PaletteTheme())
                     .accessibilityLabel("恢复默认主题")
             }.font(.system(size: 12))
-            Text("圆点标识正在运行的 App。颜色同步用于面板、选中高亮和设置中的主题色；单独设置的标签颜色保留。修改立即生效。")
+            Text("主题颜色用于按钮、选中高亮和页码；运行圆点的颜色与大小独立调整。App Logo 保持原样，单独设置的标签配色保留。修改立即生效。")
                 .font(.caption).foregroundStyle(.secondary)
         }.padding(.vertical, 4)
     }

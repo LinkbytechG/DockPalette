@@ -26,8 +26,8 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                Image(systemName: "square.grid.3x3.fill").font(.system(size: 30)).foregroundStyle(theme.color)
-                    .frame(width: 58, height: 58).background(theme.color.opacity(0.10), in: RoundedRectangle(cornerRadius: 15))
+                Image(systemName: "square.grid.3x3.fill").font(.system(size: 30)).foregroundStyle(.teal)
+                    .frame(width: 58, height: 58).background(Color.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 15))
                 VStack(alignment: .leading, spacing: 5) {
                     Text("DockPalette").font(.system(size: 25, weight: .bold, design: .rounded))
                     Text("常用应用，随手可达。").font(.system(size: 12)).foregroundStyle(.secondary)
