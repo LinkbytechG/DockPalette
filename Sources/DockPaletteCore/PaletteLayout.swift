@@ -50,7 +50,8 @@ public enum PaletteLayout {
     }
 
     public static func pagedPresentation(pointer: CGPoint, visibleFrame: CGRect, columns: Int, rows: Int,
-                                         iconSize: Int, iconSpacing: Int, showsAppNames: Bool) -> PagedPresentation {
+                                         iconSize: Int, iconSpacing: Int, showsAppNames: Bool,
+                                         position: PalettePosition = .nearPointer) -> PagedPresentation {
         let safe = visibleFrame.insetBy(dx: min(16, visibleFrame.width / 10), dy: min(16, visibleFrame.height / 10))
         let maximumIconHeight = Int(max(16, safe.height - pagedChromeHeight - (showsAppNames ? 44 : 24)))
         let requested = metrics(columns: columns, iconSize: min(iconSize, maximumIconHeight), iconSpacing: iconSpacing, showsAppNames: showsAppNames)
@@ -64,8 +65,15 @@ public enum PaletteLayout {
         let pageRows = min(clampedRowCount(rows), fitRows)
         let width = min(safe.width, max(460, fitted.gridWidth + 40) + tabRailWidth)
         let height = min(safe.height, max(280, CGFloat(pageRows) * fitted.tileHeight + CGFloat(pageRows - 1) * fitted.spacing + pagedChromeHeight))
-        let x = min(max(pointer.x - (width - tabRailWidth) / 2, safe.minX), safe.maxX - width)
-        let y = min(max(pointer.y + 30 - height, safe.minY), safe.maxY - height)
+        let desired: CGPoint
+        switch position {
+        case .nearPointer: desired = CGPoint(x: pointer.x - (width - tabRailWidth) / 2, y: pointer.y + 30 - height)
+        case .center: desired = CGPoint(x: safe.midX - width / 2, y: safe.midY - height / 2)
+        case .topCenter: desired = CGPoint(x: safe.midX - width / 2, y: safe.maxY - height)
+        case .bottomCenter: desired = CGPoint(x: safe.midX - width / 2, y: safe.minY)
+        }
+        let x = min(max(desired.x, safe.minX), safe.maxX - width)
+        let y = min(max(desired.y, safe.minY), safe.maxY - height)
         return PagedPresentation(frame: CGRect(x: x, y: y, width: width, height: height), metrics: fitted, rows: pageRows)
     }
 

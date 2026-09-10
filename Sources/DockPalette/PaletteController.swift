@@ -72,12 +72,14 @@ final class PaletteController: NSObject, NSWindowDelegate {
         }
         store.refreshDockIfNeeded()
         store.refreshCatalog()
+        store.refreshDisplays()
         let pointer = NSEvent.mouseLocation
-        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return }
         let config = store.configuration
+        guard let screen = config.placement.resolvedDisplay(in: store.displays, pointer: pointer) else { return }
         let layout = PaletteLayout.pagedPresentation(pointer: pointer, visibleFrame: screen.visibleFrame,
                                                      columns: config.columnCount, rows: config.rowCount, iconSize: config.iconSize,
-                                                     iconSpacing: config.iconSpacing, showsAppNames: config.showsAppNames)
+                                                     iconSpacing: config.iconSpacing, showsAppNames: config.showsAppNames,
+                                                     position: config.placement.resolvedPosition(on: screen, pointer: pointer))
         interaction.begin(moduleID: target, layout: layout, mode: gesture ? config.gestureOpeningMode : nil, pointer: pointer)
         panel.setFrame(layout.frame, display: true)
         panel.makeKeyAndOrderFront(nil)

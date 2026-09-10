@@ -14,6 +14,7 @@ final class ApplicationStore: ObservableObject {
     @Published private(set) var catalogItems: [LauncherItem] = []
     @Published private(set) var catalogLoading = false
     @Published private(set) var catalogSource = "正在读取应用…"
+    @Published private(set) var displays: [PaletteDisplay] = []
     private var lastCatalogRefresh = Date.distantPast
     let isFirstLaunch: Bool
     private let file: ConfigurationFile
@@ -50,6 +51,11 @@ final class ApplicationStore: ObservableObject {
         }
         refreshRunningApps()
         refreshCatalog()
+        refreshDisplays()
+        observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+                                                                 object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.refreshDisplays() }
+        })
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor in self?.refreshRunningApps(); self?.refreshCatalog() }
@@ -87,6 +93,28 @@ final class ApplicationStore: ObservableObject {
     }
 
     func setRowCount(_ value: Int) { configuration.rowCount = PaletteLayout.clampedRowCount(value); persist() }
+    func refreshDisplays() { displays = ScreenCatalog.connected() }
+
+    func setScreenTarget(_ value: PaletteScreenTarget) {
+        refreshDisplays()
+        configuration.placement.screen = value
+        if value == .specified, configuration.placement.displayID == nil,
+           let display = configuration.placement.resolvedDisplay(in: displays, pointer: NSEvent.mouseLocation) {
+            configuration.placement.displayID = display.id
+            configuration.placement.displayName = display.name
+        }
+        persist()
+    }
+
+    func setSpecifiedDisplay(_ id: String) {
+        guard let display = displays.first(where: { $0.id == id }) else { return }
+        configuration.placement.displayID = id
+        configuration.placement.displayName = display.name
+        persist()
+    }
+
+    func setPanelPosition(_ value: PalettePosition) { configuration.placement.position = value; persist() }
+
     func moveModule(_ id: String, offset: Int) {
         let visible = configuration.modules.map(\.id)
         guard let index = visible.firstIndex(of: id), visible.indices.contains(index + offset) else { return }

@@ -235,48 +235,76 @@ struct SettingsView: View {
         Form {
             Section {
                 VStack(alignment: .leading, spacing: 16) {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 16) {
-                            layoutNumberControls
-                            Spacer(minLength: 0)
-                            layoutNameToggle
-                        }
-                        VStack(alignment: .leading, spacing: 12) {
-                            layoutNumberControls
-                            HStack { Spacer(); layoutNameToggle }
-                        }
-                    }
-                    Divider()
+                    layoutNumberControls
                     HStack {
-                        layoutNumberPicker("每页行数", selection: Binding(get: { store.configuration.rowCount }, set: store.setRowCount),
-                                           range: PaletteLayout.rowRange, suffix: "行")
-                        Spacer()
                         Text("每页最多 \(store.configuration.columnCount * store.configuration.rowCount) 个")
                             .font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        layoutNameToggle
                     }
-                    Text("预览立即更新，下次呼出生效。每行图标数 × 每页行数决定一页容量；屏幕放不下时会减少当前页行列并增加页数。")
+                    Text("预览立即更新，下次呼出生效。每页行数 × 每页列数决定一页容量；屏幕放不下时自动分页。")
                         .font(.caption).foregroundStyle(.secondary)
                     Divider()
                     layoutPreview
                 }.padding(.vertical, 8)
             } header: { Text("图标排列") }
             Section {
-                LabeledContent("显示位置", value: "鼠标所在屏幕，靠近鼠标")
-                Text("面板靠近屏幕边缘时向内避让。按住鼠标左右拖动翻页，也可点击页码或左右翻页按钮。隐藏名字后，悬停仍可查看应用名称。")
+                Picker("显示屏幕", selection: Binding(get: { store.configuration.placement.screen }, set: store.setScreenTarget)) {
+                    ForEach(PaletteScreenTarget.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                if store.configuration.placement.screen == .specified {
+                    specifiedDisplayPicker
+                }
+                Picker("面板位置", selection: Binding(get: { store.configuration.placement.position }, set: store.setPanelPosition)) {
+                    ForEach(PalettePosition.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Text(placementExplanation).font(.caption).foregroundStyle(.secondary)
+                Text("下次呼出生效，面板自动避开屏幕边缘。左右拖动或点击页码翻页；隐藏名字后，悬停仍可查看应用名称。")
                     .font(.caption).foregroundStyle(.secondary)
-            } header: { Text("面板") }
-        }.formStyle(.grouped)
+            } header: { Text("显示位置") }
+        }.formStyle(.grouped).onAppear { store.refreshDisplays() }
     }
 
     private var layoutNumberControls: some View {
-        HStack(spacing: 14) {
-            layoutNumberPicker("每行图标数", selection: Binding(get: { store.configuration.columnCount }, set: store.setColumnCount),
+        HStack(alignment: .top, spacing: 20) {
+            layoutNumberPicker("每页行数", selection: Binding(get: { store.configuration.rowCount }, set: store.setRowCount),
+                               range: PaletteLayout.rowRange, suffix: "行")
+            layoutNumberPicker("每页列数", selection: Binding(get: { store.configuration.columnCount }, set: store.setColumnCount),
                                range: PaletteLayout.columnRange, suffix: "列")
             layoutNumberPicker("图标大小", selection: Binding(get: { store.configuration.iconSize }, set: store.setIconSize),
                                range: PaletteLayout.iconSizeRange, suffix: "px")
             layoutNumberPicker("图标间距", selection: Binding(get: { store.configuration.iconSpacing }, set: store.setIconSpacing),
                                range: PaletteLayout.iconSpacingRange, suffix: "px")
-        }.fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    private var specifiedDisplayPicker: some View {
+        let placement = store.configuration.placement
+        return Picker("指定屏幕", selection: Binding(get: { placement.displayID ?? "" }, set: store.setSpecifiedDisplay)) {
+            if !store.displays.contains(where: { $0.id == placement.displayID }) {
+                Text(placement.displayID == nil ? "暂无可用屏幕" : "\(placement.displayName ?? "已选屏幕")（未连接）")
+                    .tag(placement.displayID ?? "")
+            }
+            ForEach(Array(store.displays.enumerated()), id: \.element.id) { index, display in
+                Text("\(index + 1). \(display.name)\(display.isPrimary ? "（主屏幕）" : "")").tag(display.id)
+            }
+        }
+    }
+
+    private var placementExplanation: String {
+        let placement = store.configuration.placement
+        var parts: [String] = []
+        if placement.screen == .specified {
+            parts.append("指定屏幕未连接时临时跟随鼠标，重新连接后恢复。")
+        } else if placement.screen == .primary {
+            parts.append("主屏幕跟随 macOS 的主显示器设置。")
+        }
+        if placement.position == .nearPointer {
+            parts.append(placement.screen == .pointer ? "面板靠近鼠标出现。" : "鼠标在目标屏幕时靠近鼠标，否则在目标屏幕居中。")
+        } else {
+            parts.append("面板在所选屏幕的固定位置出现。")
+        }
+        return parts.joined()
     }
 
     private var modules: some View {
@@ -309,10 +337,10 @@ struct SettingsView: View {
     }
 
     private func layoutNumberPicker(_ title: String, selection: Binding<Int>, range: ClosedRange<Int>, suffix: String) -> some View {
-        HStack(spacing: 6) {
-            Text(title).fixedSize()
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).foregroundStyle(.secondary).fixedSize()
             LayoutNumberControl(title: title, selection: selection, range: range, suffix: suffix)
-        }.font(.system(size: 12))
+        }.font(.system(size: 12)).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var layoutNameToggle: some View {
@@ -328,15 +356,19 @@ struct SettingsView: View {
             if items.isEmpty {
                 Text("添加应用后将在这里显示预览。").foregroundStyle(.secondary).padding(.vertical, 20)
             } else {
-                ScrollView(.horizontal) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(metrics.tileWidth), spacing: metrics.spacing), count: metrics.columns), spacing: metrics.spacing) {
-                        ForEach(items) { item in
-                            PaletteItemContent(icon: store.icon(for: item), name: item.name,
-                                               running: item.bundleIdentifier.map { store.runningBundleIDs.contains($0) } ?? false,
-                                               metrics: metrics)
-                                .help(item.name).accessibilityElement(children: .ignore).accessibilityLabel(item.name)
+                GeometryReader { geometry in
+                    ScrollView(.horizontal) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.fixed(metrics.tileWidth), spacing: metrics.spacing), count: metrics.columns), spacing: metrics.spacing) {
+                            ForEach(items) { item in
+                                PaletteItemContent(icon: store.icon(for: item), name: item.name,
+                                                   running: item.bundleIdentifier.map { store.runningBundleIDs.contains($0) } ?? false,
+                                                   metrics: metrics)
+                                    .help(item.name).accessibilityElement(children: .ignore).accessibilityLabel(item.name)
+                            }
                         }
-                    }.frame(width: metrics.gridWidth).padding(8)
+                        .frame(width: metrics.gridWidth).padding(8)
+                        .frame(minWidth: geometry.size.width, alignment: .center)
+                    }
                 }
                 .frame(height: metrics.contentHeight(itemCount: items.count) + 32)
                 .id(metrics)
