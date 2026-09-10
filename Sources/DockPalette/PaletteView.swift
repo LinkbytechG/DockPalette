@@ -147,7 +147,6 @@ struct PaletteView: View {
 
 /// Shared by settings and the launcher so size, spacing and name visibility preview accurately.
 struct PaletteItemContent: View {
-    @Environment(\.paletteTheme) private var theme
     let icon: NSImage
     let name: String
     let running: Bool
@@ -155,18 +154,9 @@ struct PaletteItemContent: View {
     var selected = false
 
     var body: some View {
-        VStack(spacing: 4) {
+        PaletteTileContent(name: name, running: running, metrics: metrics, selected: selected) {
             Image(nsImage: icon).resizable().interpolation(.high)
-                .frame(width: metrics.iconSize, height: metrics.iconSize)
-                .shadow(color: .black.opacity(0.12), radius: 3, y: 2)
-            if metrics.showsAppNames {
-                Text(name).font(.system(size: 11, weight: selected ? .semibold : .regular))
-                    .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity)
-            }
-            RunningAppIndicator(running: running, theme: theme)
         }
-        .padding(.horizontal, 4)
-        .frame(width: metrics.tileWidth, height: metrics.tileHeight)
     }
 }
 

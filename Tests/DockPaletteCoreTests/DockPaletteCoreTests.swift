@@ -66,7 +66,7 @@ final class PaletteLayoutTests: XCTestCase {
                 for count in [0, 1, 20, 30, 39, 100] {
                     let frame = PaletteLayout.frame(itemCount: count, pointer: point, visibleFrame: screen)
                     XCTAssertTrue(screen.contains(frame), "\(count) apps at \(point): \(frame) outside \(screen)")
-                    XCTAssertEqual(frame.width, 560)
+                    XCTAssertEqual(frame.width, 480)
                 }
             }
         }
@@ -78,7 +78,7 @@ final class PaletteLayoutTests: XCTestCase {
         let thirty = PaletteLayout.frame(itemCount: 30, pointer: .zero, visibleFrame: screen)
         XCTAssertEqual(PaletteLayout.defaultColumns, 5)
         XCTAssertEqual(twenty.width, thirty.width)
-        XCTAssertEqual(thirty.height - twenty.height, 196)
+        XCTAssertEqual(thirty.height - twenty.height, 168)
     }
 
     func testSmallScreenConstrainsBothDimensions() {
@@ -93,7 +93,7 @@ final class PaletteLayoutTests: XCTestCase {
         let wide = PaletteLayout.frame(itemCount: 30, pointer: .zero, visibleFrame: screen, columns: 8)
         XCTAssertLessThan(narrow.width, wide.width)
         // Thirty apps use ten rows at three columns and four rows at eight columns.
-        XCTAssertEqual(narrow.height - wide.height, 588)
+        XCTAssertEqual(narrow.height - wide.height, 504)
     }
 
     func testEveryColumnChoiceFitsSmallAndOffsetDisplays() {

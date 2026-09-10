@@ -19,8 +19,16 @@ public enum PaletteLayout {
         public let iconSize: CGFloat
         public let spacing: CGFloat
         public let showsAppNames: Bool
-        public var tileWidth: CGFloat { showsAppNames ? max(96, iconSize + 16) : iconSize + 16 }
-        public var tileHeight: CGFloat { iconSize + (showsAppNames ? 44 : 24) }
+        public let runningDotSize: CGFloat
+        public var horizontalInset: CGFloat { 4 }
+        public var topInset: CGFloat { 4 }
+        public var nameSpacing: CGFloat { 2 }
+        public var nameHeight: CGFloat { 14 }
+        // The default dot sits inside the ten-point lower band, with three points on each side.
+        public var indicatorBandHeight: CGFloat { max(10, runningDotSize + 6) }
+        public var verticalInsets: CGFloat { topInset + (showsAppNames ? nameSpacing + nameHeight : 0) + indicatorBandHeight }
+        public var tileWidth: CGFloat { showsAppNames ? max(80, iconSize + 2 * horizontalInset) : iconSize + 2 * horizontalInset }
+        public var tileHeight: CGFloat { iconSize + verticalInsets }
         public var gridWidth: CGFloat { CGFloat(columns) * tileWidth + CGFloat(columns - 1) * spacing }
         public var contentWidth: CGFloat { gridWidth + 32 }
         public func rowCount(itemCount: Int) -> Int { max(1, (max(0, itemCount) - 1) / columns + 1) }
@@ -31,9 +39,11 @@ public enum PaletteLayout {
     }
 
     public static func metrics(columns: Int = defaultColumns, iconSize: Int = defaultIconSize,
-                                iconSpacing: Int = defaultIconSpacing, showsAppNames: Bool = true) -> GridMetrics {
+                                iconSpacing: Int = defaultIconSpacing, showsAppNames: Bool = true,
+                                runningDotSize: Int = PaletteTheme.defaultDotSize) -> GridMetrics {
         GridMetrics(columns: clampedColumnCount(columns), iconSize: CGFloat(clampedIconSize(iconSize)),
-                    spacing: CGFloat(clampedIconSpacing(iconSpacing)), showsAppNames: showsAppNames)
+                    spacing: CGFloat(clampedIconSpacing(iconSpacing)), showsAppNames: showsAppNames,
+                    runningDotSize: CGFloat(PaletteTheme(dotSize: runningDotSize).dotSize))
     }
 
     public static func clampedColumnCount(_ value: Int) -> Int {
@@ -52,15 +62,18 @@ public enum PaletteLayout {
     public static func pagedPresentation(pointer: CGPoint, visibleFrame: CGRect, columns: Int, rows: Int,
                                          iconSize: Int, iconSpacing: Int, showsAppNames: Bool,
                                          position: PalettePosition = .nearPointer, supportsDockSplit: Bool = false,
-                                         fixedRows: Int = PaletteDockLayout.defaultFixedRows, runningRows: Int = PaletteDockLayout.defaultRunningRows) -> PagedPresentation {
+                                         fixedRows: Int = PaletteDockLayout.defaultFixedRows, runningRows: Int = PaletteDockLayout.defaultRunningRows,
+                                         runningDotSize: Int = PaletteTheme.defaultDotSize) -> PagedPresentation {
         let safe = visibleFrame.insetBy(dx: min(16, visibleFrame.width / 10), dy: min(16, visibleFrame.height / 10))
-        let maximumIconHeight = Int(max(16, safe.height - pagedChromeHeight - (showsAppNames ? 44 : 24)))
-        let requested = metrics(columns: columns, iconSize: min(iconSize, maximumIconHeight), iconSpacing: iconSpacing, showsAppNames: showsAppNames)
+        let insets = metrics(showsAppNames: showsAppNames, runningDotSize: runningDotSize).verticalInsets
+        let maximumIconHeight = Int(max(16, safe.height - pagedChromeHeight - insets))
+        let requested = metrics(columns: columns, iconSize: min(iconSize, maximumIconHeight), iconSpacing: iconSpacing,
+                                showsAppNames: showsAppNames, runningDotSize: runningDotSize)
         // Pagination absorbs overflow. Keep the chosen icon size and fit whole cells on the active display.
         let availableWidth = max(1, safe.width - tabRailWidth - 40)
         let fitColumns = max(1, Int((availableWidth + requested.spacing) / (requested.tileWidth + requested.spacing)))
         let fitted = metrics(columns: min(requested.columns, fitColumns), iconSize: Int(requested.iconSize),
-                             iconSpacing: iconSpacing, showsAppNames: showsAppNames)
+                             iconSpacing: iconSpacing, showsAppNames: showsAppNames, runningDotSize: runningDotSize)
         let availableHeight = max(1, safe.height - pagedChromeHeight)
         let fitRows = max(1, Int((availableHeight + fitted.spacing) / (fitted.tileHeight + fitted.spacing)))
         let pageRows = min(clampedRowCount(rows), fitRows)

@@ -31,9 +31,10 @@ public struct PaletteDockLayout: Equatable, Sendable {
         headerHeight = compact ? 22 : 28
         gridTopInset = compact ? 6 : 12
         let names = requested.showsAppNames && !compact
-        let maximumIcon = max(16, floor((available - 2 * (headerHeight + gridTopInset)) / 2 - (names ? 44 : 24)))
+        let insets = PaletteLayout.metrics(showsAppNames: names, runningDotSize: Int(requested.runningDotSize)).verticalInsets
+        let maximumIcon = max(16, floor((available - 2 * (headerHeight + gridTopInset)) / 2 - insets))
         metrics = PaletteLayout.metrics(columns: requested.columns, iconSize: Int(min(requested.iconSize, maximumIcon)),
-                                        iconSpacing: Int(requested.spacing), showsAppNames: names)
+                                        iconSpacing: Int(requested.spacing), showsAppNames: names, runningDotSize: Int(requested.runningDotSize))
         let rowBudget = max(2, Int((available - 2 * (headerHeight + gridTopInset) + 2 * metrics.spacing) / (metrics.tileHeight + metrics.spacing)))
         var fittedFixed = fixed, fittedRunning = running
         if fixed + running > rowBudget {

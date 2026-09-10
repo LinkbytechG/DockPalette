@@ -114,7 +114,8 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
     public var iconSpacing = PaletteLayout.defaultIconSpacing
     public var showsAppNames = true
     public var gridMetrics: PaletteLayout.GridMetrics {
-        PaletteLayout.metrics(columns: columnCount, iconSize: iconSize, iconSpacing: iconSpacing, showsAppNames: showsAppNames)
+        PaletteLayout.metrics(columns: columnCount, iconSize: iconSize, iconSpacing: iconSpacing,
+                              showsAppNames: showsAppNames, runningDotSize: theme.dotSize)
     }
     public var activation: ActivationConfiguration?
     public var activationSettings: ActivationConfiguration { activation ?? .migrating(self) }

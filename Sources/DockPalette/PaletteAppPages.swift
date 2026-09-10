@@ -196,18 +196,9 @@ private struct PalettePageGrid: View, Equatable {
         let selected = selectedID == item.id
         let running = item.bundleIdentifier.map { runningIDs.contains($0) } ?? false
         return Button { interaction.open(item.id, in: region) } label: {
-            VStack(spacing: 4) {
+            PaletteTileContent(name: item.name, running: running, metrics: metrics, selected: selected) {
                 PreparedPaletteIcon(asset: iconCache.asset(for: item, size: metrics.iconSize))
-                    .frame(width: metrics.iconSize, height: metrics.iconSize)
-                    .shadow(color: .black.opacity(0.12), radius: 3, y: 2)
-                if metrics.showsAppNames {
-                    Text(item.name).font(.system(size: 11, weight: selected ? .semibold : .regular))
-                        .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity)
-                }
-                RunningAppIndicator(running: running, theme: theme)
             }
-            .padding(.horizontal, 4)
-            .frame(width: metrics.tileWidth, height: metrics.tileHeight)
             .background(selected ? theme.color.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 13))
             .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(selected ? theme.color.opacity(0.35) : .clear))
             .contentShape(Rectangle())

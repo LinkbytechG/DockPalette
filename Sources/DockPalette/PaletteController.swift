@@ -98,7 +98,8 @@ final class PaletteController: NSObject, NSWindowDelegate {
                                              columns: config.columnCount, rows: config.rowCount, iconSize: config.iconSize,
                                              iconSpacing: config.iconSpacing, showsAppNames: config.showsAppNames,
                                              position: position, supportsDockSplit: split,
-                                             fixedRows: config.dockFixedRows, runningRows: config.dockRunningRows)
+                                             fixedRows: config.dockFixedRows, runningRows: config.dockRunningRows,
+                                             runningDotSize: config.theme.dotSize)
         }
         let app = presentation(split: false), dock = presentation(split: true)
         let dockLayout = PaletteDockLayout(contentHeight: dock.frame.height - PaletteDockLayout.panelChrome, metrics: dock.metrics,
