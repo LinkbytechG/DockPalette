@@ -100,7 +100,7 @@ struct PaletteView: View {
             Text("DockPalette").font(.system(size: 13, weight: .semibold, design: .rounded))
             Text("\(results.count)").font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
             Spacer(minLength: 4)
-            Text(interaction.opensOnRelease ? "移动选择 · 松键打开" : "点击打开 · 左右拖动翻页")
+            Text(interaction.opensOnRelease ? "移动选择 · 松键打开" : "点击打开 · 双指滑动 / 拖动翻页")
                 .font(.system(size: 10)).foregroundStyle(.secondary)
             Text("esc 关闭").font(.system(size: 10)).foregroundStyle(.tertiary)
         }.padding(.horizontal, 20).frame(height: 48)

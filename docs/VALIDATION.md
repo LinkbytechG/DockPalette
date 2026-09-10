@@ -1,5 +1,14 @@
 # 验证记录
 
+## 0.3.4：触控板双指翻页
+
+- 根因：原实现只有 SwiftUI DragGesture（按住拖动），没有响应双指移动对应的 NSEvent.scrollWheel。依据 [Apple 触控板事件说明](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/EventOverview/HandlingTouchEvents/HandlingTouchEvents.html)，双指移动使用滚动事件及 phase / momentumPhase；补上图标区域的本地事件监听，不需要额外权限。
+- `swift test --scratch-path build/swift`：71 项 XCTest 通过；最终 Release 构建及本地签名校验通过，无新增编译警告。新增 6 项测试覆盖接触阶段累积、抬手只翻一页、忽略惯性、下一次接触立即可用、短滑/取消/反向回拖回弹、纵向手势锁定、切换上下文后忽略旧手势尾部，以及无阶段横向滚轮的合并与取消。
+- 页面位移仍保存在图标页视图内，复用当前页及相邻页。监听只接受当前面板图标区域；鼠标按住拖动时停用滚动翻页。切换标签、搜索、结果列表或页码时取消旧滚动，避免晚到的事件或计时器改变新的页面。横向滚动开始后取消松键打开，结束时短暂抑制误选。
+- 自动化滚动验证的限制：临时诊断确认事件到达了正确窗口和图标区域，但自动化工具送入的两条滚动事件 scrollingDeltaX/Y 均为 0，随后为 ended；因此不能据此验证真实双指位移、自然滚动方向或硬件手感。临时诊断代码和文件已删除，最终构建不记录输入。Magic Trackpad 和 MacBook 内置触控板仍需物理设备试用确认。
+- 最终构建原生 UI 回归：DOCK 鼠标拖动从第 1 页进入第 2 页，末页显示 5 项；APP 切换后为 380 项、11 页，鼠标拖动到第 2 页并回翻；搜索 calculator 正确缩为一个“计算器”结果，清空后恢复 APP 首页。未误打开应用，面板提示完整显示。
+- 保留用户 5 行、7 列、大小 48、间距 5、隐藏名字、DOCK → APP、原快捷键和位置，以及本轮开始时用户已设置的 DOCK 选中底色 RGB(1, 210, 224)。40 个 Dock 应用的内容和顺序保持原哈希。
+
 ## 0.3.3：功能标签配色
 
 - `swift test --scratch-path build/swift`：65 项 XCTest 通过；最终 Release 构建和本地签名校验通过。

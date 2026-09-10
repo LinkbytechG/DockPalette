@@ -259,7 +259,7 @@ struct SettingsView: View {
                     ForEach(PalettePosition.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 Text(placementExplanation).font(.caption).foregroundStyle(.secondary)
-                Text("下次呼出生效，面板自动避开屏幕边缘。左右拖动或点击页码翻页；隐藏名字后，悬停仍可查看应用名称。")
+                Text("下次呼出生效，面板自动避开屏幕边缘。图标区支持触控板双指左右滑动、鼠标按住拖动或点击页码翻页；隐藏名字后，悬停仍可查看应用名称。")
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("显示位置") }
         }.formStyle(.grouped).onAppear { store.refreshDisplays() }

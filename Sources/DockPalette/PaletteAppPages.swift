@@ -9,6 +9,8 @@ struct PaletteAppPages: View {
     let runningIDs: Set<String>
     let catalogLoading: Bool
     @State private var dragOffset: CGFloat = 0
+    @State private var isScrolling = false
+    @State private var scrollContentRevision = UUID()
     private var results: [LauncherItem] { interaction.filteredItems }
     private var pageCount: Int { PalettePaging.pageCount(itemCount: results.count, capacity: interaction.capacity) }
     private var pageIndex: Int { min(interaction.page, pageCount - 1) }
@@ -37,14 +39,22 @@ struct PaletteAppPages: View {
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height).contentShape(Rectangle()).clipped()
+            .background(TrackpadPagingView(contextID: .init(presentation: interaction.presentationID,
+                                                           module: interaction.moduleID, query: interaction.query,
+                                                           contentRevision: scrollContentRevision),
+                                          enabled: pageCount > 1 && (!interaction.isDragging || isScrolling)) { update in
+                handleScroll(update, width: geometry.size.width)
+            })
             .highPriorityGesture(DragGesture(minimumDistance: 8)
                 .onChanged { value in
+                    guard !isScrolling else { return }
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
                     interaction.beginDrag()
                     let atEdge = (pageIndex == 0 && value.translation.width > 0) || (pageIndex == pageCount - 1 && value.translation.width < 0)
                     dragOffset = value.translation.width * (atEdge ? 0.2 : 1)
                 }
                 .onEnded { value in
+                    guard !isScrolling else { return }
                     withAnimation(.easeOut(duration: 0.2)) {
                         interaction.turnPage(PalettePaging.dragDirection(x: value.translation.width, y: value.translation.height), count: results.count)
                         dragOffset = 0
@@ -53,11 +63,40 @@ struct PaletteAppPages: View {
                 })
         }
         .onAppear { prepareAdjacentIcons() }
-        .onChange(of: interaction.presentationID) { _ in dragOffset = 0; prepareAdjacentIcons() }
-        .onChange(of: interaction.moduleID) { _ in dragOffset = 0 }
-        .onChange(of: interaction.query) { _ in dragOffset = 0 }
-        .onChange(of: interaction.filteredItems) { _ in prepareAdjacentIcons() }
-        .onChange(of: interaction.page) { _ in prepareAdjacentIcons() }
+        .onChange(of: interaction.presentationID) { _ in resetScroll(); prepareAdjacentIcons() }
+        .onChange(of: interaction.moduleID) { _ in resetScroll() }
+        .onChange(of: interaction.query) { _ in resetScroll() }
+        .onChange(of: interaction.filteredItems) { _ in resetScroll(); prepareAdjacentIcons() }
+        .onChange(of: interaction.page) { _ in resetScroll(); prepareAdjacentIcons() }
+    }
+
+    private func resetScroll() {
+        scrollContentRevision = UUID()
+        dragOffset = 0
+        if isScrolling { isScrolling = false; interaction.finishDrag() }
+    }
+
+    private func handleScroll(_ update: PaletteScrollPaging.Update, width: CGFloat) {
+        switch update {
+        case .ignored: break
+        case .tracking(let x):
+            if !isScrolling {
+                isScrolling = true
+                interaction.gestureOpeningMode = nil
+                interaction.beginDrag()
+            }
+            let atEdge = (pageIndex == 0 && x > 0) || (pageIndex == pageCount - 1 && x < 0)
+            dragOffset = min(max(x, -width), width) * (atEdge ? 0.2 : 1)
+        case .finished(let direction):
+            guard isScrolling || direction != 0 else { return }
+            interaction.gestureOpeningMode = nil
+            withAnimation(.easeOut(duration: 0.2)) {
+                interaction.turnPage(direction, count: results.count)
+                dragOffset = 0
+            }
+            isScrolling = false
+            interaction.finishDrag()
+        }
     }
 
     private func prepareAdjacentIcons() {
