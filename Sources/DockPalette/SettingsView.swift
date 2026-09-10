@@ -233,31 +233,80 @@ struct SettingsView: View {
     private var layout: some View {
         Form {
             Section {
-                Picker("每行图标数", selection: Binding(get: { store.configuration.columnCount }, set: store.setColumnCount)) {
-                    ForEach(Array(PaletteLayout.columnRange), id: \.self) { Text("\($0) 列").tag($0) }
-                }.pickerStyle(.segmented)
-                Text("默认 5 列。修改后下次呼出生效，应用顺序保持不变。")
-                    .font(.caption).foregroundStyle(.secondary)
-                if !store.items.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("前两行预览").font(.caption).foregroundStyle(.secondary)
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: store.configuration.columnCount), spacing: 12) {
-                            ForEach(Array(store.items.prefix(store.configuration.columnCount * 2))) { item in
-                                VStack(spacing: 5) {
-                                    Image(nsImage: store.icon(for: item)).resizable().frame(width: 28, height: 28)
-                                    Text(item.name).font(.system(size: 10)).lineLimit(1).truncationMode(.tail)
-                                }.frame(maxWidth: .infinity)
-                            }
+                VStack(alignment: .leading, spacing: 16) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 16) {
+                            layoutNumberControls
+                            Spacer(minLength: 0)
+                            layoutNameToggle
                         }
-                    }.padding(.vertical, 8)
-                }
+                        VStack(alignment: .leading, spacing: 12) {
+                            layoutNumberControls
+                            HStack { Spacer(); layoutNameToggle }
+                        }
+                    }
+                    Divider()
+                    Text("预览立即更新，实际面板下次呼出时生效。应用顺序保持不变。")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Divider()
+                    layoutPreview
+                }.padding(.vertical, 8)
             } header: { Text("图标排列") }
             Section {
                 LabeledContent("显示位置", value: "鼠标所在屏幕，靠近鼠标")
-                Text("面板宽度随列数调整，靠近屏幕边缘时向内避让。高度不足时可滚动，应用数量没有上限。")
+                Text("面板尺寸随图标设置调整，靠近屏幕边缘时向内避让。空间不足时可横向或纵向滚动。隐藏名字后，悬停仍可查看应用名称。")
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("面板") }
         }.formStyle(.grouped)
+    }
+
+    private var layoutNumberControls: some View {
+        HStack(spacing: 14) {
+            layoutNumberPicker("每行图标数", selection: Binding(get: { store.configuration.columnCount }, set: store.setColumnCount),
+                               range: PaletteLayout.columnRange, suffix: "列")
+            layoutNumberPicker("图标大小", selection: Binding(get: { store.configuration.iconSize }, set: store.setIconSize),
+                               range: PaletteLayout.iconSizeRange, suffix: "px")
+            layoutNumberPicker("图标间距", selection: Binding(get: { store.configuration.iconSpacing }, set: store.setIconSpacing),
+                               range: PaletteLayout.iconSpacingRange, suffix: "px")
+        }.fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func layoutNumberPicker(_ title: String, selection: Binding<Int>, range: ClosedRange<Int>, suffix: String) -> some View {
+        HStack(spacing: 6) {
+            Text(title).fixedSize()
+            Picker(title, selection: selection) {
+                ForEach(Array(range), id: \.self) { Text("\($0) \(suffix)").tag($0) }
+            }.labelsHidden().pickerStyle(.menu).frame(width: suffix == "列" ? 64 : 76)
+        }.font(.system(size: 12))
+    }
+
+    private var layoutNameToggle: some View {
+        Toggle("显示 App 名字", isOn: Binding(get: { store.configuration.showsAppNames }, set: store.setShowsAppNames))
+            .toggleStyle(.checkbox).font(.system(size: 12)).fixedSize()
+    }
+
+    private var layoutPreview: some View {
+        let metrics = store.configuration.gridMetrics
+        let items = Array(store.items.prefix(metrics.columns * 2))
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("前两行预览").font(.caption).foregroundStyle(.secondary)
+            if items.isEmpty {
+                Text("添加应用后将在这里显示预览。").foregroundStyle(.secondary).padding(.vertical, 20)
+            } else {
+                ScrollView(.horizontal) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(metrics.tileWidth), spacing: metrics.spacing), count: metrics.columns), spacing: metrics.spacing) {
+                        ForEach(items) { item in
+                            PaletteItemContent(icon: store.icon(for: item), name: item.name,
+                                               running: item.bundleIdentifier.map { store.runningBundleIDs.contains($0) } ?? false,
+                                               metrics: metrics)
+                                .help(item.name).accessibilityElement(children: .ignore).accessibilityLabel(item.name)
+                        }
+                    }.frame(width: metrics.gridWidth).padding(8)
+                }
+                .frame(height: metrics.contentHeight(itemCount: items.count) + 32)
+                .id(metrics)
+            }
+        }
     }
 
     private var about: some View {

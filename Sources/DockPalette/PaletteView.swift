@@ -22,9 +22,9 @@ struct PaletteView: View {
     @ObservedObject var store: ApplicationStore
     @ObservedObject var interaction: PaletteInteraction
     let openSettings: () -> Void
+    private var metrics: PaletteLayout.GridMetrics { store.configuration.gridMetrics }
     private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 8),
-              count: PaletteLayout.clampedColumnCount(store.configuration.columnCount))
+        Array(repeating: GridItem(.fixed(metrics.tileWidth), spacing: metrics.spacing), count: metrics.columns)
     }
 
     var body: some View {
@@ -52,15 +52,20 @@ struct PaletteView: View {
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollViewReader { proxy in
-                    ScrollView(.vertical) {
-                        LazyVGrid(columns: columns, spacing: PaletteLayout.rowSpacing) {
-                            ForEach(store.items) { item in
-                                tile(item).id(item.id)
+                    GeometryReader { geometry in
+                        ScrollView([.horizontal, .vertical]) {
+                            LazyVGrid(columns: columns, spacing: metrics.spacing) {
+                                ForEach(store.items) { item in
+                                    tile(item).id(item.id)
+                                }
                             }
-                        }.padding(.horizontal, 16).padding(.vertical, 12)
-                    }
-                    .onChange(of: interaction.keyboardSelectionID) { id in
-                        if let id { proxy.scrollTo(id) }
+                            .frame(width: metrics.gridWidth)
+                            .padding(.horizontal, 16).padding(.vertical, 12)
+                            .frame(minWidth: geometry.size.width)
+                        }
+                        .onChange(of: interaction.keyboardSelectionID) { id in
+                            if let id { proxy.scrollTo(id) }
+                        }
                     }
                 }.id(interaction.presentationID)
             }
@@ -83,16 +88,7 @@ struct PaletteView: View {
         let selected = interaction.selectedID == item.id
         let running = item.bundleIdentifier.map { store.runningBundleIDs.contains($0) } ?? false
         return Button { interaction.select?(item.id) } label: {
-            VStack(spacing: 4) {
-                Image(nsImage: store.icon(for: item)).resizable().interpolation(.high)
-                    .frame(width: 46, height: 46)
-                    .shadow(color: .black.opacity(0.12), radius: 3, y: 2)
-                Text(item.name).font(.system(size: 11, weight: selected ? .semibold : .regular))
-                    .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity)
-                Circle().fill(running ? Color.teal : Color.clear).frame(width: 4, height: 4)
-            }
-            .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity).frame(height: PaletteLayout.rowHeight)
+            PaletteItemContent(icon: store.icon(for: item), name: item.name, running: running, metrics: metrics, selected: selected)
             .background(selected ? Color.teal.opacity(0.15) : Color.clear,
                         in: RoundedRectangle(cornerRadius: 13, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(selected ? Color.teal.opacity(0.35) : .clear))
@@ -109,6 +105,30 @@ struct PaletteView: View {
         .help(item.name)
         .accessibilityLabel(item.name)
         .accessibilityValue(running ? "正在运行" : "未运行")
+    }
+}
+
+/// Shared by settings and the launcher so size, spacing and name visibility preview accurately.
+struct PaletteItemContent: View {
+    let icon: NSImage
+    let name: String
+    let running: Bool
+    let metrics: PaletteLayout.GridMetrics
+    var selected = false
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Image(nsImage: icon).resizable().interpolation(.high)
+                .frame(width: metrics.iconSize, height: metrics.iconSize)
+                .shadow(color: .black.opacity(0.12), radius: 3, y: 2)
+            if metrics.showsAppNames {
+                Text(name).font(.system(size: 11, weight: selected ? .semibold : .regular))
+                    .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity)
+            }
+            Circle().fill(running ? Color.teal : Color.clear).frame(width: 4, height: 4)
+        }
+        .padding(.horizontal, 4)
+        .frame(width: metrics.tileWidth, height: metrics.tileHeight)
     }
 }
 

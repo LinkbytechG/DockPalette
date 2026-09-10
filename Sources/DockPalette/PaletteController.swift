@@ -73,7 +73,9 @@ final class PaletteController: NSObject, NSWindowDelegate {
         interaction.pointerAtOpen = pointer
         interaction.presentationID = UUID()
         let frame = PaletteLayout.frame(itemCount: store.items.count, pointer: pointer,
-                                        visibleFrame: screen.visibleFrame, columns: store.configuration.columnCount)
+                                        visibleFrame: screen.visibleFrame, columns: store.configuration.columnCount,
+                                        iconSize: store.configuration.iconSize, iconSpacing: store.configuration.iconSpacing,
+                                        showsAppNames: store.configuration.showsAppNames)
         panel.setFrame(frame, display: true)
         panel.makeKeyAndOrderFront(nil)
     }

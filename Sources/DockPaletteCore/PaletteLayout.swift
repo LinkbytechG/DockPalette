@@ -3,23 +3,57 @@ import CoreGraphics
 
 public enum PaletteLayout {
     public static let defaultColumns = 5
-    public static let columnRange = 3...8
-    public static let rowHeight: CGFloat = 90
-    public static let rowSpacing: CGFloat = 8
-    public static let chromeHeight: CGFloat = 116
+    public static let columnRange = 1...40
+    public static let defaultIconSize = 46
+    public static let iconSizeRange = 16...128
+    public static let defaultIconSpacing = 8
+    public static let iconSpacingRange = 0...80
+    public static let chromeHeight: CGFloat = 118
+
+    public struct GridMetrics: Hashable, Sendable {
+        public let columns: Int
+        public let iconSize: CGFloat
+        public let spacing: CGFloat
+        public let showsAppNames: Bool
+        public var tileWidth: CGFloat { showsAppNames ? max(96, iconSize + 16) : iconSize + 16 }
+        public var tileHeight: CGFloat { iconSize + (showsAppNames ? 44 : 24) }
+        public var gridWidth: CGFloat { CGFloat(columns) * tileWidth + CGFloat(columns - 1) * spacing }
+        public var contentWidth: CGFloat { gridWidth + 32 }
+        public func rowCount(itemCount: Int) -> Int { max(1, (max(0, itemCount) - 1) / columns + 1) }
+        public func contentHeight(itemCount: Int) -> CGFloat {
+            let rows = rowCount(itemCount: itemCount)
+            return CGFloat(rows) * tileHeight + CGFloat(rows - 1) * spacing
+        }
+    }
+
+    public static func metrics(columns: Int = defaultColumns, iconSize: Int = defaultIconSize,
+                                iconSpacing: Int = defaultIconSpacing, showsAppNames: Bool = true) -> GridMetrics {
+        GridMetrics(columns: clampedColumnCount(columns), iconSize: CGFloat(clampedIconSize(iconSize)),
+                    spacing: CGFloat(clampedIconSpacing(iconSpacing)), showsAppNames: showsAppNames)
+    }
 
     public static func clampedColumnCount(_ value: Int) -> Int {
         min(max(value, columnRange.lowerBound), columnRange.upperBound)
     }
 
+    public static func clampedIconSize(_ value: Int) -> Int {
+        min(max(value, iconSizeRange.lowerBound), iconSizeRange.upperBound)
+    }
+
+    public static func clampedIconSpacing(_ value: Int) -> Int {
+        min(max(value, iconSpacingRange.lowerBound), iconSpacingRange.upperBound)
+    }
+
     public static func frame(itemCount: Int, pointer: CGPoint, visibleFrame: CGRect,
-                             columns: Int = defaultColumns) -> CGRect {
-        let columns = clampedColumnCount(columns)
+                             columns: Int = defaultColumns, iconSize: Int = defaultIconSize,
+                             iconSpacing: Int = defaultIconSpacing, showsAppNames: Bool = true) -> CGRect {
+        let metrics = metrics(columns: columns, iconSize: iconSize, iconSpacing: iconSpacing, showsAppNames: showsAppNames)
         let safe = visibleFrame.insetBy(dx: min(16, visibleFrame.width / 10),
                                         dy: min(16, visibleFrame.height / 10))
-        let rows = max(1, (itemCount + columns - 1) / columns)
-        let idealHeight = chromeHeight + CGFloat(rows) * rowHeight + CGFloat(rows - 1) * rowSpacing
-        let width = min(max(400, CGFloat(columns) * 112), safe.width)
+        // Leave room for a vertical scroller without shrinking the fixed-width icon cells.
+        let width = min(max(400, metrics.contentWidth + 16), safe.width)
+        let horizontalScroller: CGFloat = metrics.contentWidth > width - 16 ? 16 : 0
+        let idealHeight = chromeHeight + metrics.contentHeight(itemCount: itemCount) + horizontalScroller
         let height = min(idealHeight, safe.height)
         // Start the pointer over the header, avoiding an accidental gesture selection.
         let desired = CGPoint(x: pointer.x - width / 2, y: pointer.y + 26 - height)

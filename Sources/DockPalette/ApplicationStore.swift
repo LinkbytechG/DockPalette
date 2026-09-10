@@ -103,6 +103,9 @@ final class ApplicationStore: ObservableObject {
         configuration.columnCount = PaletteLayout.clampedColumnCount(value)
         persist()
     }
+    func setIconSize(_ value: Int) { configuration.iconSize = PaletteLayout.clampedIconSize(value); persist() }
+    func setIconSpacing(_ value: Int) { configuration.iconSpacing = PaletteLayout.clampedIconSpacing(value); persist() }
+    func setShowsAppNames(_ value: Bool) { configuration.showsAppNames = value; persist() }
 
     func chooseApplications() {
         guard !configuration.followsDock else { return }

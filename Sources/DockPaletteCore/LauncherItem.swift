@@ -102,12 +102,19 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
     public var gestureChord: GestureChord = .commandOption
     public var gestureOpeningMode: GestureOpeningMode = .click
     public var columnCount = PaletteLayout.defaultColumns
+    public var iconSize = PaletteLayout.defaultIconSize
+    public var iconSpacing = PaletteLayout.defaultIconSpacing
+    public var showsAppNames = true
+    public var gridMetrics: PaletteLayout.GridMetrics {
+        PaletteLayout.metrics(columns: columnCount, iconSize: iconSize, iconSpacing: iconSpacing, showsAppNames: showsAppNames)
+    }
     public var activation: ActivationConfiguration?
     public var activationSettings: ActivationConfiguration { activation ?? .migrating(self) }
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, items, followsDock, shortcut, gestureEnabled, gestureChord, gestureOpeningMode, columnCount, activation
+        case iconSize, iconSpacing, showsAppNames
     }
 
     public init(from decoder: Decoder) throws {
@@ -123,5 +130,8 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
         columnCount = PaletteLayout.clampedColumnCount(
             try values.decodeIfPresent(Int.self, forKey: .columnCount) ?? PaletteLayout.defaultColumns)
         activation = try values.decodeIfPresent(ActivationConfiguration.self, forKey: .activation)
+        iconSize = PaletteLayout.clampedIconSize(try values.decodeIfPresent(Int.self, forKey: .iconSize) ?? PaletteLayout.defaultIconSize)
+        iconSpacing = PaletteLayout.clampedIconSpacing(try values.decodeIfPresent(Int.self, forKey: .iconSpacing) ?? PaletteLayout.defaultIconSpacing)
+        showsAppNames = try values.decodeIfPresent(Bool.self, forKey: .showsAppNames) ?? true
     }
 }
