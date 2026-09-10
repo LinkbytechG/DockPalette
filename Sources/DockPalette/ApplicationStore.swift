@@ -180,6 +180,10 @@ final class ApplicationStore: ObservableObject {
     func setIconSpacing(_ value: Int) { configuration.iconSpacing = PaletteLayout.clampedIconSpacing(value); persist() }
     func setShowsAppNames(_ value: Bool) { configuration.showsAppNames = value; persist() }
 
+    func setThemeColor(_ color: PaletteRGBColor) { configuration.theme.accent = color; persist() }
+    func setRunningDotSize(_ value: Int) { configuration.theme.setDotSize(value); persist() }
+    func resetTheme() { configuration.theme = PaletteTheme(); persist() }
+
     func setTabColor(_ color: PaletteRGBColor, for moduleID: String, role: PaletteTabColorRole) {
         var appearance = configuration.tabAppearances[moduleID] ?? PaletteTabAppearance()
         guard appearance[role] != color else { return }

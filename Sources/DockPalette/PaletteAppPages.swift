@@ -4,6 +4,7 @@ import DockPaletteCore
 
 /// Offset is local to the page strip. A drag frame does not invalidate the search bar, footer or catalog.
 struct PaletteAppPages: View {
+    @Environment(\.paletteTheme) private var theme
     @ObservedObject var interaction: PaletteInteraction
     let iconCache: PaletteIconCache
     let runningIDs: Set<String>
@@ -33,7 +34,7 @@ struct PaletteAppPages: View {
                     ForEach(max(0, pageIndex - 1)...min(pageCount - 1, pageIndex + 1), id: \.self) { page in
                         PalettePageGrid(items: Array(results[PalettePaging.range(page: page, itemCount: results.count, capacity: capacity)]),
                                         metrics: interaction.metrics, selectedID: interaction.selection(in: region),
-                                        runningIDs: runningIDs, iconCache: iconCache, interaction: interaction, region: region, topInset: topInset)
+                                        runningIDs: runningIDs, iconCache: iconCache, interaction: interaction, region: region, topInset: topInset, theme: theme)
                             .equatable()
                             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
                             .offset(x: CGFloat(page - pageIndex) * geometry.size.width + dragOffset)
@@ -123,10 +124,11 @@ private struct PalettePageGrid: View, Equatable {
     let interaction: PaletteInteraction
     let region: PaletteGridRegion
     let topInset: CGFloat
+    let theme: PaletteTheme
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.items == rhs.items && lhs.metrics == rhs.metrics && lhs.selectedID == rhs.selectedID
-            && lhs.region == rhs.region && lhs.topInset == rhs.topInset
+            && lhs.region == rhs.region && lhs.topInset == rhs.topInset && lhs.theme == rhs.theme
             && lhs.runningIDs == rhs.runningIDs && lhs.iconCache === rhs.iconCache && lhs.interaction === rhs.interaction
     }
 
@@ -148,12 +150,12 @@ private struct PalettePageGrid: View, Equatable {
                     Text(item.name).font(.system(size: 11, weight: selected ? .semibold : .regular))
                         .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity)
                 }
-                Circle().fill(running ? Color.teal : Color.clear).frame(width: 4, height: 4)
+                RunningAppIndicator(running: running, theme: theme)
             }
             .padding(.horizontal, 4)
             .frame(width: metrics.tileWidth, height: metrics.tileHeight)
-            .background(selected ? Color.teal.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 13))
-            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(selected ? Color.teal.opacity(0.35) : .clear))
+            .background(selected ? theme.color.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 13))
+            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(selected ? theme.color.opacity(0.35) : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -16,6 +16,7 @@ struct SettingsView: View {
         case primary, additional
         var id: String { rawValue }
     }
+    private var theme: PaletteTheme { store.configuration.theme }
     private var activation: ActivationConfiguration { store.configuration.activationSettings }
 
     private var filteredItems: [LauncherItem] {
@@ -25,15 +26,15 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                Image(systemName: "square.grid.3x3.fill").font(.system(size: 30)).foregroundStyle(.teal)
-                    .frame(width: 58, height: 58).background(.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 15))
+                Image(systemName: "square.grid.3x3.fill").font(.system(size: 30)).foregroundStyle(theme.color)
+                    .frame(width: 58, height: 58).background(theme.color.opacity(0.10), in: RoundedRectangle(cornerRadius: 15))
                 VStack(alignment: .leading, spacing: 5) {
                     Text("DockPalette").font(.system(size: 25, weight: .bold, design: .rounded))
                     Text("常用应用，随手可达。").font(.system(size: 12)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("预览面板", action: preview).controlSize(.large)
-                    .buttonStyle(.borderedProminent).tint(.teal)
+                    .buttonStyle(.borderedProminent).tint(theme.color)
             }.padding(24)
 
             TabView {
@@ -46,12 +47,12 @@ struct SettingsView: View {
 
             if let message = store.message {
                 HStack(alignment: .top) {
-                    Image(systemName: "info.circle").foregroundStyle(.teal)
+                    Image(systemName: "info.circle").foregroundStyle(theme.color)
                     Text(message).font(.system(size: 11)).textSelection(.enabled)
                     Spacer()
                     Button { store.message = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
                 }
-                .padding(12).background(.teal.opacity(0.06))
+                .padding(12).background(theme.color.opacity(0.06))
             }
         }
         .frame(minWidth: 700, minHeight: 570)
@@ -75,6 +76,7 @@ struct SettingsView: View {
         } message: {
             Text("面板将使用 Dock 的固定应用及顺序，并自动跟随变化。同步期间不能独立增删和排序；关闭后保留最后一次同步结果。")
         }
+        .paletteTheme(theme)
     }
 
     private var applications: some View {
@@ -234,31 +236,21 @@ struct SettingsView: View {
     private var layout: some View {
         Form {
             Section {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("共用图标外观").font(.caption).foregroundStyle(.secondary)
                     layoutNumberControls
-                    HStack {
-                        Text("APP 每页最多 \(store.configuration.columnCount * store.configuration.rowCount) 个")
-                            .font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        layoutNameToggle
-                    }
                     Divider()
-                    HStack(alignment: .top, spacing: 20) {
-                        layoutNumberPicker("上方固定行数", selection: Binding(get: { store.configuration.dockFixedRows }, set: store.setDockFixedRows),
-                                           range: PaletteLayout.rowRange, suffix: "行")
-                        layoutNumberPicker("下方运行行数", selection: Binding(get: { store.configuration.dockRunningRows }, set: store.setDockRunningRows),
-                                           range: PaletteLayout.rowRange, suffix: "行")
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("DOCK 每页容量").foregroundStyle(.secondary)
-                            Text("固定 \(store.configuration.dockFixedRows * store.configuration.columnCount) · 运行 \(store.configuration.dockRunningRows * store.configuration.columnCount) 个")
-                                .monospacedDigit()
-                        }.font(.system(size: 12)).frame(maxWidth: .infinity, alignment: .leading)
+                    Text("各区域行数").font(.caption).foregroundStyle(.secondary)
+                    HStack(alignment: .top, spacing: 16) {
+                        layoutRowsPicker("APP 每页行数", value: store.configuration.rowCount, set: store.setRowCount)
+                        layoutRowsPicker("Dock 上方固定行数", value: store.configuration.dockFixedRows, set: store.setDockFixedRows)
+                        layoutRowsPicker("Dock 下方运行行数", value: store.configuration.dockRunningRows, set: store.setDockRunningRows)
                     }
-                    Text("DOCK 上下分别按行数分配空间，各自翻页；APP 行数单独设置。屏幕放不下时减少实际行数并增加页数，保存的行数不变。修改下次呼出生效。")
+                    Text("DOCK 上下各自翻页。屏幕不足时自动减少实际行数，保存的行数不变；布局修改下次呼出生效。")
                         .font(.caption).foregroundStyle(.secondary)
                     Divider()
                     layoutPreview
-                }.padding(.vertical, 8)
+                }.padding(.vertical, 4)
             } header: { Text("图标排列") }
             Section {
                 Picker("显示屏幕", selection: Binding(get: { store.configuration.placement.screen }, set: store.setScreenTarget)) {
@@ -278,16 +270,22 @@ struct SettingsView: View {
     }
 
     private var layoutNumberControls: some View {
-        HStack(alignment: .top, spacing: 20) {
-            layoutNumberPicker("APP 每页行数", selection: Binding(get: { store.configuration.rowCount }, set: store.setRowCount),
-                               range: PaletteLayout.rowRange, suffix: "行")
-            layoutNumberPicker("每页列数", selection: Binding(get: { store.configuration.columnCount }, set: store.setColumnCount),
-                               range: PaletteLayout.columnRange, suffix: "列")
+        HStack(alignment: .bottom, spacing: 16) {
+            layoutNumberPicker("每行图标数", selection: Binding(get: { store.configuration.columnCount }, set: store.setColumnCount),
+                               range: PaletteLayout.columnRange, suffix: "个")
             layoutNumberPicker("图标大小", selection: Binding(get: { store.configuration.iconSize }, set: store.setIconSize),
                                range: PaletteLayout.iconSizeRange, suffix: "px")
             layoutNumberPicker("图标间距", selection: Binding(get: { store.configuration.iconSpacing }, set: store.setIconSpacing),
                                range: PaletteLayout.iconSpacingRange, suffix: "px")
+            layoutNameToggle.frame(height: 30)
         }
+    }
+
+    private func layoutRowsPicker(_ title: String, value: Int, set: @escaping (Int) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            layoutNumberPicker(title, selection: Binding(get: { value }, set: set), range: PaletteLayout.rowRange, suffix: "行")
+            Text("每页最多 \(value * store.configuration.columnCount) 个").font(.caption).foregroundStyle(.secondary)
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var specifiedDisplayPicker: some View {
@@ -327,7 +325,7 @@ struct SettingsView: View {
                         Text(module.title).font(.headline).frame(width: 54, alignment: .leading)
                         Text(module.summary)
                         Spacer()
-                        if index == 0 { Text("默认打开").font(.caption).foregroundStyle(.teal) }
+                        if index == 0 { Text("默认打开").font(.caption).foregroundStyle(theme.color) }
                         Button { store.moveModule(module.id, offset: -1) } label: { Image(systemName: "arrow.up") }
                             .disabled(index == 0).accessibilityLabel("上移 \(module.title) 标签")
                         Button { store.moveModule(module.id, offset: 1) } label: { Image(systemName: "arrow.down") }
@@ -361,7 +359,7 @@ struct SettingsView: View {
     }
 
     private func layoutNumberPicker(_ title: String, selection: Binding<Int>, range: ClosedRange<Int>, suffix: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(title).foregroundStyle(.secondary).fixedSize()
             LayoutNumberControl(title: title, selection: selection, range: range, suffix: suffix)
         }.font(.system(size: 12)).frame(maxWidth: .infinity, alignment: .leading)
@@ -401,18 +399,24 @@ struct SettingsView: View {
     }
 
     private var about: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("DockPalette \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "开发版")")
-                .font(.title2.weight(.semibold))
-            Text("一个为多屏与全屏工作准备的轻量快捷启动面板。")
-            Text("应用已运行时切换到应用，未运行时启动。目标窗口保留原有屏幕位置，Space 切换遵循 macOS 与目标应用的行为。")
-                .foregroundStyle(.secondary)
-            Divider()
-            Label("只读取 Dock 的固定应用，不修改原生 Dock", systemImage: "checkmark.shield")
-            Label("配置保存在本机，无账户、无联网服务", systemImage: "internaldrive")
-            Label("菜单栏图标随时可以打开面板和设置", systemImage: "menubar.rectangle")
-            Spacer()
-        }.font(.system(size: 13)).padding(24).frame(maxWidth: .infinity, alignment: .leading)
+        Form {
+            Section {
+                ThemeSettings(store: store)
+            } header: { Text("主题设置") }
+            Section {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("DockPalette \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "开发版")")
+                        .font(.title2.weight(.semibold))
+                    Text("一个为多屏与全屏工作准备的轻量快捷启动面板。")
+                    Text("应用已运行时切换到应用，未运行时启动。目标窗口保留原有屏幕位置，Space 切换遵循 macOS 与目标应用的行为。")
+                        .foregroundStyle(.secondary)
+                    Divider()
+                    Label("只读取 Dock 的固定应用，不修改原生 Dock", systemImage: "checkmark.shield")
+                    Label("配置保存在本机，无账户、无联网服务", systemImage: "internaldrive")
+                    Label("菜单栏图标随时可以打开面板和设置", systemImage: "menubar.rectangle")
+                }.font(.system(size: 13)).padding(.vertical, 6)
+            }
+        }.formStyle(.grouped)
     }
 }
 

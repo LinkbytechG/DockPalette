@@ -48,6 +48,7 @@ private struct NumberButtonStyle: ButtonStyle {
 }
 
 private struct ScrollableNumberMenu: View {
+    @Environment(\.paletteTheme) private var theme
     let title: String
     @Binding var selection: Int
     let range: ClosedRange<Int>
@@ -66,7 +67,7 @@ private struct ScrollableNumberMenu: View {
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.primary.opacity(isHovered || isExpanded ? 0.10 : 0.06), in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(isExpanded ? Color.teal.opacity(0.7) : .primary.opacity(0.09)))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(isExpanded ? theme.color.opacity(0.7) : .primary.opacity(0.09)))
             .contentShape(RoundedRectangle(cornerRadius: 6))
         }
         .buttonStyle(NumberButtonStyle())
@@ -91,7 +92,7 @@ private struct ScrollableNumberMenu: View {
                                 }
                                 .padding(.horizontal, 10).frame(height: 28)
                                 .frame(maxWidth: .infinity)
-                                .background(selection == value ? Color.teal.opacity(0.15) : .clear,
+                                .background(selection == value ? theme.color.opacity(0.15) : .clear,
                                             in: RoundedRectangle(cornerRadius: 5))
                                 .contentShape(Rectangle())
                             }

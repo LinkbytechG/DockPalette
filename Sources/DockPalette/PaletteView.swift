@@ -7,6 +7,7 @@ struct PaletteView: View {
     @ObservedObject var interaction: PaletteInteraction
     let openSettings: () -> Void
     @FocusState private var searchFocused: Bool
+    private var theme: PaletteTheme { store.configuration.theme }
     private var results: [LauncherItem] { interaction.filteredItems }
     private var module: PaletteModule { store.configuration.modules.first { $0.id == interaction.moduleID } ?? PaletteModules.registered[0] }
 
@@ -36,11 +37,12 @@ struct PaletteView: View {
         .onChange(of: interaction.presentationID) { _ in searchFocused = true }
         .onChange(of: interaction.searchFocusID) { _ in searchFocused = true }
         .onAppear { searchFocused = true }
+        .paletteTheme(theme)
     }
 
     private var searchBar: some View {
         HStack(spacing: 12) {
-            Image(systemName: "square.grid.3x3.fill").font(.system(size: 22)).foregroundStyle(.teal)
+            Image(systemName: "square.grid.3x3.fill").font(.system(size: 22)).foregroundStyle(theme.color)
                 .frame(width: 30, height: 36)
                 .overlay(WindowDragHandle())
             HStack(spacing: 6) {
@@ -111,7 +113,7 @@ struct PaletteView: View {
                 HStack(spacing: 4) {
                     ForEach(0..<pageCount, id: \.self) { index in
                         Button { turnPage(index - page, in: region) } label: {
-                            Circle().fill(index == page ? Color.teal : Color.primary.opacity(0.18))
+                            Circle().fill(index == page ? theme.color : Color.primary.opacity(0.18))
                                 .frame(width: 6, height: 6).frame(width: 16, height: 22).contentShape(Rectangle())
                         }.accessibilityLabel("第 \(index + 1) 页").accessibilityValue(index == page ? "当前页" : "")
                     }
@@ -145,6 +147,7 @@ struct PaletteView: View {
 
 /// Shared by settings and the launcher so size, spacing and name visibility preview accurately.
 struct PaletteItemContent: View {
+    @Environment(\.paletteTheme) private var theme
     let icon: NSImage
     let name: String
     let running: Bool
@@ -160,7 +163,7 @@ struct PaletteItemContent: View {
                 Text(name).font(.system(size: 11, weight: selected ? .semibold : .regular))
                     .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity)
             }
-            Circle().fill(running ? Color.teal : Color.clear).frame(width: 4, height: 4)
+            RunningAppIndicator(running: running, theme: theme)
         }
         .padding(.horizontal, 4)
         .frame(width: metrics.tileWidth, height: metrics.tileHeight)

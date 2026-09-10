@@ -3,13 +3,10 @@ import SwiftUI
 import DockPaletteCore
 
 extension PaletteTabAppearance {
-    func color(for role: PaletteTabColorRole) -> Color {
-        if let rgb = self[role] {
-            return Color(.sRGB, red: Double(rgb.red) / 255, green: Double(rgb.green) / 255,
-                         blue: Double(rgb.blue) / 255, opacity: 1)
-        }
+    func color(for role: PaletteTabColorRole, theme: PaletteTheme = PaletteTheme()) -> Color {
+        if let rgb = self[role] { return rgb.color }
         switch role {
-        case .selectedBackground: return .teal
+        case .selectedBackground: return theme.color
         case .selectedText: return .white
         case .unselectedBackground: return Color(nsColor: .windowBackgroundColor).opacity(0.95)
         case .unselectedText: return Color.primary.opacity(0.7)
@@ -19,6 +16,7 @@ extension PaletteTabAppearance {
 
 /// Shared by the real tab rail and the settings previews.
 struct PaletteTabLabel: View {
+    @Environment(\.paletteTheme) private var theme
     let title: String
     let appearance: PaletteTabAppearance
     let selected: Bool
@@ -28,13 +26,14 @@ struct PaletteTabLabel: View {
     var body: some View {
         Text(title).font(.system(size: width < 36 ? 10 : 13, weight: .bold)).fixedSize()
             .rotationEffect(.degrees(-90)).frame(width: width, height: height)
-            .foregroundStyle(appearance.color(for: selected ? .selectedText : .unselectedText))
-            .background(appearance.color(for: selected ? .selectedBackground : .unselectedBackground),
+            .foregroundStyle(appearance.color(for: selected ? .selectedText : .unselectedText, theme: theme))
+            .background(appearance.color(for: selected ? .selectedBackground : .unselectedBackground, theme: theme),
                         in: RoundedRectangle(cornerRadius: 7))
     }
 }
 
 struct TabAppearanceSettings: View {
+    @Environment(\.paletteTheme) private var theme
     @ObservedObject var store: ApplicationStore
     let module: PaletteModule
     private var appearance: PaletteTabAppearance {
@@ -71,11 +70,8 @@ struct TabAppearanceSettings: View {
     private func colorPicker(_ title: String, state: String, role: PaletteTabColorRole) -> some View {
         HStack(spacing: 5) {
             Text(title).font(.caption)
-            TabColorWell(color: Binding(get: { appearance.color(for: role) }, set: { color in
-                guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return }
-                func component(_ value: CGFloat) -> UInt8 { UInt8((min(1, max(0, value)) * 255).rounded()) }
-                store.setTabColor(PaletteRGBColor(red: component(rgb.redComponent), green: component(rgb.greenComponent),
-                                                 blue: component(rgb.blueComponent)), for: module.id, role: role)
+            PaletteColorWell(color: Binding(get: { appearance.color(for: role, theme: theme) }, set: { color in
+                if let rgb = PaletteRGBColor(color) { store.setTabColor(rgb, for: module.id, role: role) }
             }), label: "\(module.title) \(state)\(title)")
             .frame(width: 28, height: 18)
         }
@@ -89,7 +85,7 @@ struct TabAppearanceSettings: View {
     }
 }
 
-private struct TabColorWell: NSViewRepresentable {
+struct PaletteColorWell: NSViewRepresentable {
     @Binding var color: Color
     let label: String
 
@@ -127,7 +123,7 @@ private struct TabColorWell: NSViewRepresentable {
     }
 }
 
-private final class NearbyColorWell: NSColorWell {
+final class NearbyColorWell: NSColorWell {
     override var intrinsicContentSize: NSSize { NSSize(width: 28, height: 18) }
     @objc func showPicker() { activate(true) }
 

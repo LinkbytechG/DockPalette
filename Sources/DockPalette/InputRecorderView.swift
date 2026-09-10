@@ -77,6 +77,7 @@ final class InputRecordingSession: ObservableObject {
 }
 
 struct InputRecorderView: View {
+    @Environment(\.paletteTheme) private var theme
     let allowsMouse: Bool
     let onSave: (ActivationInput) -> Void
     let onCancel: () -> Void
@@ -97,7 +98,7 @@ struct InputRecorderView: View {
             Text(session.candidate?.title ?? "等待按键…")
                 .font(.system(size: 20, weight: .medium, design: .rounded))
                 .frame(maxWidth: .infinity, minHeight: 78)
-                .background(.teal.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                .background(theme.color.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityLabel("已录入按键").accessibilityValue(session.candidate?.title ?? "等待按键")
             if let hint = session.hint { Text(hint).font(.caption).foregroundStyle(.orange) }
             if allowsMouse {
@@ -109,7 +110,7 @@ struct InputRecorderView: View {
                 Button("取消", action: onCancel)
                 Spacer()
                 Button("使用此按键") { if let candidate = session.candidate { onSave(candidate) } }
-                    .buttonStyle(.borderedProminent).tint(.teal)
+                    .buttonStyle(.borderedProminent).tint(theme.color)
                     .disabled(session.candidate?.isValid != true)
             }
         }.padding(24).frame(width: 490)
