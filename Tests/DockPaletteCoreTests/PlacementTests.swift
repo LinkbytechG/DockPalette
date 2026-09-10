@@ -15,7 +15,7 @@ final class PlacementTests: XCTestCase {
         config.iconSize = 52
         config.iconSpacing = 5
         config.gestureChord = .controlOption
-        config.moduleOrder = ["apps", "dock", "running"]
+        config.moduleOrder = ["apps", "dock"]
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
         json.removeValue(forKey: "placement")
         let restored = try JSONDecoder().decode(PaletteConfiguration.self, from: JSONSerialization.data(withJSONObject: json))

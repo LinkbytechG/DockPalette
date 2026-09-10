@@ -26,10 +26,10 @@ final class RunningAppsTests: XCTestCase {
         XCTAssertEqual(index.filter(query: "test.a"), [])
     }
 
-    func testExistingTabOrderAndColorsSurviveRunningModuleUpgrade() throws {
+    func testRunningTabMergesIntoDockWithoutLosingOtherSettings() throws {
         var old = PaletteConfiguration()
         old.items = [b, a]
-        old.moduleOrder = ["apps", "dock"]
+        old.moduleOrder = ["apps", "running", "dock"]
         old.gestureChord = .controlOption
         old.rowCount = 7
         var colors = PaletteTabAppearance()
@@ -37,14 +37,15 @@ final class RunningAppsTests: XCTestCase {
         old.tabAppearances = ["dock": colors]
         let data = try JSONEncoder().encode(old)
         var expected = old
-        expected.moduleOrder = ["apps", "dock", "running"]
+        expected.moduleOrder = ["apps", "dock"]
         var restored = try JSONDecoder().decode(PaletteConfiguration.self, from: data)
         XCTAssertEqual(restored, expected)
         restored.moduleOrder = ["running", "apps", "dock"]
         restored.tabAppearances["running"] = colors
         let reopened = try JSONDecoder().decode(PaletteConfiguration.self, from: JSONEncoder().encode(restored))
+        restored.moduleOrder = ["dock", "apps"]
         XCTAssertEqual(reopened, restored)
-        XCTAssertEqual(reopened.modules.first?.id, PaletteModules.running)
+        XCTAssertEqual(reopened.modules.first?.id, PaletteModules.dock)
     }
 
     func testThreeTabsFitShortPanelsWithoutChangingNormalTabSize() {

@@ -7,8 +7,8 @@ import XCTest
 final class ModulesAndPagingTests: XCTestCase {
     func testModuleOrderRemovesDuplicatesAndKeepsFutureModules() {
         let order = PaletteModules.normalizedOrder(["apps", "notes", "apps", "", "dock"])
-        XCTAssertEqual(order, ["apps", "notes", "dock", "running"])
-        XCTAssertEqual(PaletteModules.ordered(order).map(\.id), ["apps", "dock", "running"])
+        XCTAssertEqual(order, ["apps", "notes", "dock"])
+        XCTAssertEqual(PaletteModules.ordered(order).map(\.id), ["apps", "dock"])
         XCTAssertEqual(PaletteModules.ordered([]).first?.id, "dock")
     }
 

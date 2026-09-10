@@ -68,7 +68,8 @@ final class PaletteController: NSObject, NSWindowDelegate {
     func show(gesture: Bool, moduleID: String? = nil) {
         store.refreshRunningApps()
         // This target is also the entry point for future module-specific shortcut bindings.
-        let target = store.configuration.modules.first { $0.id == moduleID }?.id
+        let requestedModule = moduleID == PaletteModules.running ? PaletteModules.dock : moduleID
+        let target = store.configuration.modules.first { $0.id == requestedModule }?.id
             ?? store.configuration.modules.first?.id ?? PaletteModules.dock
         if panel.isVisible {
             if moduleID != nil { interaction.activateModule(target) }
@@ -83,7 +84,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
         let layout = PaletteLayout.pagedPresentation(pointer: pointer, visibleFrame: screen.visibleFrame,
                                                      columns: config.columnCount, rows: config.rowCount, iconSize: config.iconSize,
                                                      iconSpacing: config.iconSpacing, showsAppNames: config.showsAppNames,
-                                                     position: config.placement.resolvedPosition(on: screen, pointer: pointer))
+                                                     position: config.placement.resolvedPosition(on: screen, pointer: pointer), supportsDockSplit: true)
         interaction.begin(moduleID: target, layout: layout, mode: gesture ? config.gestureOpeningMode : nil, pointer: pointer)
         panel.setFrame(layout.frame, display: true)
         panel.makeKeyAndOrderFront(nil)
@@ -160,8 +161,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
         if !flags.intersection([.command, .option, .control]).isEmpty { return event }
         let items = interaction.results(in: store)
         let current = items.firstIndex { $0.id == interaction.selectedID }
-        let columns = interaction.metrics.columns
-        var next: Int?
+
         switch event.keyCode {
         case 53: dismiss(); return nil
         case 36, 76:
@@ -173,17 +173,12 @@ final class PaletteController: NSObject, NSWindowDelegate {
             return nil
         case 123, 124:
             if editor != nil && !interaction.query.isEmpty && current == nil { return event }
-            next = PaletteLayout.nextIndex(current: current, count: items.count, horizontal: event.keyCode == 123 ? -1 : 1, columns: columns)
-        case 125: next = PaletteLayout.nextIndex(current: current, count: items.count, vertical: 1, columns: columns)
-        case 126: next = PaletteLayout.nextIndex(current: current, count: items.count, vertical: -1, columns: columns)
+            interaction.navigate(horizontal: event.keyCode == 123 ? -1 : 1)
+        case 125: interaction.navigate(vertical: 1)
+        case 126: interaction.navigate(vertical: -1)
         case 48:
-            next = PaletteLayout.nextIndex(current: current, count: items.count,
-                                           horizontal: event.modifierFlags.contains(.shift) ? -1 : 1, columns: columns)
+            interaction.navigate(horizontal: event.modifierFlags.contains(.shift) ? -1 : 1)
         default: return event
-        }
-        if let next {
-            // Starting keyboard selection after a page turn begins on the visible page.
-            interaction.selectIndex(current == nil ? min(interaction.page * interaction.capacity, max(0, items.count - 1)) : next, in: items)
         }
         return nil
     }

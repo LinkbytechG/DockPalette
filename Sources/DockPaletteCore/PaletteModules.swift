@@ -14,16 +14,15 @@ public enum PaletteModules {
     public static let apps = "apps"
     public static let running = "running"
     public static let registered: [PaletteModule] = [
-        PaletteModule(id: dock, title: "DOCK", summary: "Dock 常用应用", searchPlaceholder: "搜索 Dock 应用…", content: .applicationGrid),
-        PaletteModule(id: apps, title: "APP", summary: "Launchpad / 全部应用", searchPlaceholder: "搜索全部应用…", content: .applicationGrid),
-        PaletteModule(id: running, title: "RUN", summary: "运行中的 Dock 应用", searchPlaceholder: "搜索运行中的应用…", content: .applicationGrid)
+        PaletteModule(id: dock, title: "DOCK", summary: "固定应用 + 运行中", searchPlaceholder: "搜索固定与运行中的应用…", content: .applicationGrid),
+        PaletteModule(id: apps, title: "APP", summary: "Launchpad / 全部应用", searchPlaceholder: "搜索全部应用…", content: .applicationGrid)
     ]
     public static let defaultOrder = registered.map(\.id)
 
     // Keep unknown IDs in storage so a temporarily unavailable module does not lose its position.
     public static func normalizedOrder(_ order: [String]) -> [String] {
         var seen = Set<String>()
-        return (order + defaultOrder).filter { !$0.isEmpty && seen.insert($0).inserted }
+        return (order + defaultOrder).map { $0 == running ? dock : $0 }.filter { !$0.isEmpty && seen.insert($0).inserted }
     }
     public static func ordered(_ order: [String]) -> [PaletteModule] {
         normalizedOrder(order).compactMap { id in registered.first { $0.id == id } }

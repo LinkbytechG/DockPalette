@@ -9,7 +9,6 @@ struct PaletteView: View {
     @FocusState private var searchFocused: Bool
     private var results: [LauncherItem] { interaction.filteredItems }
     private var module: PaletteModule { store.configuration.modules.first { $0.id == interaction.moduleID } ?? PaletteModules.registered[0] }
-    private var pageCount: Int { PalettePaging.pageCount(itemCount: results.count, capacity: interaction.capacity) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -18,10 +17,14 @@ struct PaletteView: View {
                 Divider().padding(.horizontal, 20)
                 switch module.content {
                 case .applicationGrid:
-                    PaletteAppPages(interaction: interaction, iconCache: store.paletteIcons,
-                                    runningIDs: store.runningBundleIDs, catalogLoading: store.catalogLoading)
+                    if interaction.isSplit {
+                        dockSections
+                    } else {
+                        PaletteAppPages(interaction: interaction, iconCache: store.paletteIcons,
+                                        runningIDs: store.runningBundleIDs, catalogLoading: store.catalogLoading)
+                        pageControls(in: .primary)
+                    }
                 }
-                pageControls
                 Divider().padding(.horizontal, 20)
                 footer
             }
@@ -74,35 +77,63 @@ struct PaletteView: View {
         }.frame(width: PaletteLayout.tabRailWidth)
     }
 
-    private var pageControls: some View {
-        HStack(spacing: 12) {
-            Button { turnPage(-1) } label: { Image(systemName: "chevron.left") }
-                .disabled(interaction.page == 0).accessibilityLabel("上一页")
-            if pageCount <= 9 {
+    private var dockSections: some View {
+        VStack(spacing: 0) {
+            dockSection("固定应用", region: .primary, height: interaction.dockLayout.fixedHeight)
+            Divider().padding(.horizontal, 20).padding(.vertical, 6)
+            dockSection("运行中", region: .running, height: interaction.dockLayout.runningHeight)
+        }
+    }
+
+    private func dockSection(_ title: String, region: PaletteGridRegion, height: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                Text("\(interaction.items(in: region).count)").font(.system(size: 10, design: .monospaced)).foregroundStyle(.tertiary)
+                Spacer(minLength: 8)
+                pageControls(in: region, compact: true)
+            }.padding(.horizontal, 22).frame(height: interaction.dockLayout.headerHeight)
+            PaletteAppPages(interaction: interaction, iconCache: store.paletteIcons,
+                            runningIDs: store.runningBundleIDs, catalogLoading: false,
+                            region: region, topInset: interaction.dockLayout.gridTopInset)
+        }.frame(height: height)
+        .accessibilityElement(children: .contain).accessibilityLabel(title)
+    }
+
+    private func pageControls(in region: PaletteGridRegion, compact: Bool = false) -> some View {
+        let page = interaction.page(in: region)
+        let pageCount = PalettePaging.pageCount(itemCount: interaction.items(in: region).count, capacity: interaction.capacity(in: region))
+        let prefix = interaction.isSplit ? (region == .primary ? "固定应用" : "运行中") : ""
+        return HStack(spacing: compact ? 8 : 12) {
+            Button { turnPage(-1, in: region) } label: { Image(systemName: "chevron.left").frame(width: 20, height: 22) }
+                .disabled(page == 0).accessibilityLabel("\(prefix)上一页")
+            if !compact && pageCount <= 9 {
                 HStack(spacing: 4) {
-                    ForEach(0..<pageCount, id: \.self) { page in
-                        Button { turnPage(page - interaction.page) } label: {
-                            Circle().fill(page == interaction.page ? Color.teal : Color.primary.opacity(0.18))
+                    ForEach(0..<pageCount, id: \.self) { index in
+                        Button { turnPage(index - page, in: region) } label: {
+                            Circle().fill(index == page ? Color.teal : Color.primary.opacity(0.18))
                                 .frame(width: 6, height: 6).frame(width: 16, height: 22).contentShape(Rectangle())
-                        }.accessibilityLabel("第 \(page + 1) 页").accessibilityValue(page == interaction.page ? "当前页" : "")
+                        }.accessibilityLabel("第 \(index + 1) 页").accessibilityValue(index == page ? "当前页" : "")
                     }
                 }
             }
-            Text("\(interaction.page + 1) / \(pageCount)").monospacedDigit().foregroundStyle(.secondary)
-                .accessibilityLabel("第 \(interaction.page + 1) 页，共 \(pageCount) 页")
-            Button { turnPage(1) } label: { Image(systemName: "chevron.right") }
-                .disabled(interaction.page == pageCount - 1).accessibilityLabel("下一页")
-        }.buttonStyle(.plain).font(.system(size: 11)).frame(height: 32)
+            Text("\(page + 1) / \(pageCount)").monospacedDigit().foregroundStyle(.secondary)
+                .accessibilityLabel("\(prefix)第 \(page + 1) 页，共 \(pageCount) 页")
+            Button { turnPage(1, in: region) } label: { Image(systemName: "chevron.right").frame(width: 20, height: 22) }
+                .disabled(page == pageCount - 1).accessibilityLabel("\(prefix)下一页")
+        }.buttonStyle(.plain).font(.system(size: compact ? 10 : 11)).frame(height: compact ? 22 : 32)
     }
 
-    private func turnPage(_ direction: Int) {
-        withAnimation(.easeOut(duration: 0.18)) { interaction.turnPage(direction, count: results.count) }
+    private func turnPage(_ direction: Int, in region: PaletteGridRegion) {
+        withAnimation(.easeOut(duration: 0.18)) {
+            interaction.turnPage(direction, count: interaction.items(in: region).count, in: region)
+        }
     }
 
     private var footer: some View {
         HStack(spacing: 8) {
             Text("DockPalette").font(.system(size: 13, weight: .semibold, design: .rounded))
-            Text("\(results.count)").font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
+            Text(interaction.isSplit ? "\(results.count) 固定 · \(interaction.runningFilteredItems.count) 运行" : "\(results.count)").font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
             Spacer(minLength: 4)
             Text(interaction.opensOnRelease ? "移动选择 · 松键打开" : "点击打开 · 双指滑动 / 拖动翻页")
                 .font(.system(size: 10)).foregroundStyle(.secondary)

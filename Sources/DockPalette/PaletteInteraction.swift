@@ -12,6 +12,12 @@ final class PaletteInteraction: ObservableObject {
     @Published private(set) var moduleID = PaletteModules.dock
     @Published private(set) var query = ""
     @Published private(set) var page = 0
+    @Published private(set) var runningPage = 0
+    @Published private(set) var activeRegion = PaletteGridRegion.primary
+    @Published private(set) var runningFilteredItems: [LauncherItem] = []
+    @Published private(set) var dockLayout = PaletteDockLayout(contentHeight: 500, metrics: PaletteLayout.metrics())
+    private var fullMetrics = PaletteLayout.metrics()
+    private var fullRows = PaletteLayout.defaultRows
     @Published var metrics = PaletteLayout.metrics()
     @Published var rows = PaletteLayout.defaultRows
     @Published var isDragging = false
@@ -20,7 +26,19 @@ final class PaletteInteraction: ObservableObject {
     private var subscriptions = Set<AnyCancellable>()
     private var waitingForWindowMouseUp = false
     private var suppressLaunchUntil = Date.distantPast
-    var capacity: Int { metrics.columns * rows }
+    var capacity: Int { capacity(in: activeRegion) }
+    var isSplit: Bool { moduleID == PaletteModules.dock }
+    func items(in region: PaletteGridRegion) -> [LauncherItem] { region == .running ? runningFilteredItems : filteredItems }
+    func page(in region: PaletteGridRegion) -> Int { region == .running ? runningPage : page }
+    func capacity(in region: PaletteGridRegion) -> Int {
+        metrics.columns * (region == .running ? dockLayout.runningRows : rows)
+    }
+    func selection(in region: PaletteGridRegion) -> String? { activeRegion == region ? selectedID : nil }
+    func focus(_ region: PaletteGridRegion) {
+        guard region != activeRegion else { return }
+        activeRegion = region
+        selectedID = nil
+    }
     var opensOnRelease: Bool { gestureOpeningMode == .release }
     var pointerAtOpen = CGPoint.zero
     var select: ((String) -> Void)?
@@ -29,7 +47,7 @@ final class PaletteInteraction: ObservableObject {
     func connect(to store: ApplicationStore) {
         subscriptions.removeAll()
         refreshModule = { [weak store] id in
-            if id == PaletteModules.running { store?.refreshRunningApps() }
+            if id == PaletteModules.dock { store?.refreshRunningApps() }
         }
         store.$configuration.map(\.items).removeDuplicates().sink { [weak self] items in
             self?.replaceIndex(items, moduleID: PaletteModules.dock)
@@ -42,29 +60,48 @@ final class PaletteInteraction: ObservableObject {
         }.store(in: &subscriptions)
     }
 
-    private func replaceIndex(_ items: [LauncherItem], moduleID: String) {
+    func replaceIndex(_ items: [LauncherItem], moduleID: String) {
         indexes[moduleID] = AppSearchIndex(items)
-        if moduleID == self.moduleID { refreshResults() }
+        if moduleID == self.moduleID || (isSplit && moduleID == PaletteModules.running) { refreshResults() }
     }
 
     private func refreshResults() {
         let items = indexes[moduleID]?.filter(query: query) ?? []
         if items != filteredItems { filteredItems = items }
-        reconcile(items)
+        let running = isSplit ? indexes[PaletteModules.running]?.filter(query: query) ?? [] : []
+        if running != runningFilteredItems { runningFilteredItems = running }
+        reconcile(items, in: .primary)
+        reconcile(running, in: .running)
+        if self.items(in: activeRegion).isEmpty {
+            focus(filteredItems.isEmpty && !running.isEmpty ? .running : .primary)
+        }
+    }
+
+    private func configureGrid() {
+        metrics = isSplit ? dockLayout.metrics : fullMetrics
+        rows = isSplit ? dockLayout.fixedRows : fullRows
+    }
+
+    private func resetSelection() {
+        page = 0
+        runningPage = 0
+        activeRegion = .primary
+        selectedID = nil
     }
 
     func begin(moduleID: String, layout: PaletteLayout.PagedPresentation, mode: GestureOpeningMode?, pointer: CGPoint) {
-        metrics = layout.metrics
-        rows = layout.rows
+        fullMetrics = layout.metrics
+        fullRows = layout.rows
+        dockLayout = PaletteDockLayout(contentHeight: layout.frame.height - PaletteDockLayout.panelChrome, metrics: layout.metrics)
         gestureOpeningMode = mode
         pointerAtOpen = pointer
         isDragging = false
         waitingForWindowMouseUp = false
         suppressLaunchUntil = .distantPast
         self.moduleID = moduleID
+        configureGrid()
         query = ""
-        page = 0
-        selectedID = nil
+        resetSelection()
         refreshResults()
         presentationID = UUID()
         searchFocusID = UUID()
@@ -73,9 +110,9 @@ final class PaletteInteraction: ObservableObject {
         refreshModule?(id)
         guard id != moduleID else { return }
         moduleID = id
+        configureGrid()
         query = ""
-        page = 0
-        selectedID = nil
+        resetSelection()
         gestureOpeningMode = nil
         refreshResults()
         searchFocusID = UUID()
@@ -83,36 +120,58 @@ final class PaletteInteraction: ObservableObject {
     func updateQuery(_ value: String) {
         guard value != query else { return }
         query = value
-        page = 0
-        selectedID = nil
+        resetSelection()
         gestureOpeningMode = nil
         refreshResults()
     }
-    func results(in store: ApplicationStore) -> [LauncherItem] { filteredItems }
-    func turnPage(_ delta: Int, count: Int) {
-        let next = min(max(0, page + delta), PalettePaging.pageCount(itemCount: count, capacity: capacity) - 1)
-        guard next != page else { return }
-        page = next
+    func results(in store: ApplicationStore) -> [LauncherItem] { items(in: activeRegion) }
+    func turnPage(_ delta: Int, count: Int, in region: PaletteGridRegion? = nil) {
+        let region = region ?? activeRegion
+        focus(region)
+        let next = min(max(0, page(in: region) + delta), PalettePaging.pageCount(itemCount: count, capacity: capacity(in: region)) - 1)
+        guard next != page(in: region) else { return }
+        setPage(next, in: region)
         selectedID = nil
     }
-    func reconcile(_ items: [LauncherItem]) {
-        let next = min(page, PalettePaging.pageCount(itemCount: items.count, capacity: capacity) - 1)
-        if next != page { page = next }
-        if let selectedID, !items.contains(where: { $0.id == selectedID }) { self.selectedID = nil }
+    private func setPage(_ value: Int, in region: PaletteGridRegion) {
+        if region == .running { runningPage = value } else { page = value }
+    }
+    func reconcile(_ items: [LauncherItem], in region: PaletteGridRegion) {
+        let next = min(page(in: region), PalettePaging.pageCount(itemCount: items.count, capacity: capacity(in: region)) - 1)
+        if next != page(in: region) { setPage(next, in: region) }
+        if activeRegion == region, let selectedID, !items.contains(where: { $0.id == selectedID }) { self.selectedID = nil }
     }
     func selectIndex(_ index: Int, in items: [LauncherItem]) {
         guard items.indices.contains(index) else { return }
-        page = index / capacity
+        setPage(index / capacity, in: activeRegion)
         selectedID = items[index].id
     }
-    func hover(_ id: String) {
-        guard selectedID != id, allowsPointerInteraction else { return }
+    func navigate(horizontal: Int = 0, vertical: Int = 0) {
+        let items = self.items(in: activeRegion)
+        guard !items.isEmpty else { return }
+        guard let current = items.firstIndex(where: { $0.id == selectedID }) else {
+            selectIndex(min(page(in: activeRegion) * capacity, items.count - 1), in: items)
+            return
+        }
+        if isSplit, let next = PaletteDockNavigation.next(current: .init(region: activeRegion, index: current),
+                                                          fixedCount: filteredItems.count, runningCount: runningFilteredItems.count,
+                                                          horizontal: horizontal, vertical: vertical, columns: metrics.columns) {
+            focus(next.region)
+            selectIndex(next.index, in: self.items(in: next.region))
+        } else if let next = PaletteLayout.nextIndex(current: current, count: items.count, horizontal: horizontal, vertical: vertical, columns: metrics.columns) {
+            selectIndex(next, in: items)
+        }
+    }
+    func hover(_ id: String, in region: PaletteGridRegion = .primary) {
+        guard (selectedID != id || activeRegion != region), allowsPointerInteraction else { return }
         let pointer = NSEvent.mouseLocation
         if opensOnRelease && hypot(pointer.x - pointerAtOpen.x, pointer.y - pointerAtOpen.y) < 4 { return }
+        focus(region)
         selectedID = id
     }
-    func beginDrag() {
+    func beginDrag(in region: PaletteGridRegion = .primary) {
         guard !isDragging else { return }
+        focus(region)
         isDragging = true
         if selectedID != nil { selectedID = nil }
     }
@@ -145,8 +204,9 @@ final class PaletteInteraction: ObservableObject {
         pointerAtOpen = NSEvent.mouseLocation
         suppressLaunchUntil = Date().addingTimeInterval(0.2)
     }
-    func open(_ id: String) {
+    func open(_ id: String, in region: PaletteGridRegion? = nil) {
         guard allowsPointerInteraction else { return }
+        if let region { focus(region) }
         select?(id)
     }
 }

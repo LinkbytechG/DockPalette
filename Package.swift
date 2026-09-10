@@ -8,7 +8,8 @@ let package = Package(
     targets: [
         .target(name: "DockPaletteCore"),
         .executableTarget(name: "DockPalette", dependencies: ["DockPaletteCore"]),
-        .testTarget(name: "DockPaletteCoreTests", dependencies: ["DockPaletteCore"])
+        .testTarget(name: "DockPaletteCoreTests", dependencies: ["DockPaletteCore"]),
+        .testTarget(name: "DockPaletteTests", dependencies: ["DockPalette", "DockPaletteCore"])
     ],
     swiftLanguageModes: [.v5]
 )

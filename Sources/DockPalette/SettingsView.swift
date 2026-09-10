@@ -237,12 +237,12 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     layoutNumberControls
                     HStack {
-                        Text("每页最多 \(store.configuration.columnCount * store.configuration.rowCount) 个")
+                        Text("APP 每页最多 \(store.configuration.columnCount * store.configuration.rowCount) 个")
                             .font(.caption).foregroundStyle(.secondary)
                         Spacer()
                         layoutNameToggle
                     }
-                    Text("预览立即更新，下次呼出生效。每页行数 × 每页列数决定一页容量；屏幕放不下时自动分页。")
+                    Text("预览立即更新，下次呼出生效。行列数决定 APP 一页容量及面板大小；DOCK 在同一面板内按约 60% / 40% 分为固定应用与运行中，各区容纳整行并独立分页。")
                         .font(.caption).foregroundStyle(.secondary)
                     Divider()
                     layoutPreview
@@ -322,7 +322,7 @@ struct SettingsView: View {
                             .disabled(index == store.configuration.modules.count - 1).accessibilityLabel("下移 \(module.title) 标签")
                     }
                 }
-                Text("右侧标签按此顺序从上到下排列。每次呼出打开第一项、清空搜索并回到第一页。面板内用 ⌘1 / ⌘2 / ⌘3 或 Control + Tab 切换标签。")
+                Text("右侧标签按此顺序从上到下排列。每次呼出打开第一项、清空搜索并回到第一页。面板内用 ⌘1 / ⌘2 或 Control + Tab 切换标签。")
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("标签顺序") }
             Section {
@@ -334,9 +334,9 @@ struct SettingsView: View {
             } header: { Text("标签颜色") }
             Section {
                 LabeledContent("运行中", value: "\(store.runningItems.count) 个应用")
-                Text("每次呼出面板、进入 RUN 标签都会刷新；应用启动或退出时也自动更新。包含 Dock 中未固定的运行应用，排除后台服务和仅驻留菜单栏的工具。常用应用沿用 DOCK 列表顺序，其余应用保持已有位置，新开的追加。")
+                Text("DOCK 上方约 60% 显示固定列表，下方显示所有运行中的 Dock 应用，两个区域分别翻页，搜索同时筛选。已固定且运行的应用会在下方重复显示。每次呼出、进入 DOCK 或应用启动/退出时刷新运行列表；固定位置保持不变。")
                     .font(.caption).foregroundStyle(.secondary)
-            } header: { Text("RUN · 运行中") }
+            } header: { Text("DOCK · 固定与运行中") }
             Section {
                 LabeledContent("应用数量", value: "\(store.catalogItems.count)")
                 LabeledContent("来源", value: store.catalogSource)
