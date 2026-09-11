@@ -336,6 +336,18 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("标签顺序") }
             Section {
+                HStack {
+                    Text("搜索范围")
+                    Spacer()
+                    Picker("搜索范围", selection: Binding(get: { store.configuration.searchScope }, set: store.setSearchScope)) {
+                        ForEach(PaletteSearchScope.allCases, id: \.self) { scope in
+                            Text(scope.title).tag(scope)
+                        }
+                    }.labelsHidden().pickerStyle(.segmented).frame(width: 270)
+                }
+                Text(store.configuration.searchScope.summary).font(.caption).foregroundStyle(.secondary)
+            } header: { Text("搜索") }
+            Section {
                 Toggle("按住组合键滚动鼠标，切换侧边标签", isOn: Binding(
                     get: { store.configuration.tabSwitching.scrollEnabled },
                     set: { value in store.updateTabSwitching { $0.scrollEnabled = value } }))

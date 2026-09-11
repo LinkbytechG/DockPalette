@@ -22,6 +22,12 @@
 
 `PaletteInteraction` 管理当前模块、搜索、选中项、页码和拖动抑制。`AppSearch` 与 `PalettePaging` 是可测试的纯逻辑，屏幕布局由 `PaletteLayout.pagedPresentation` 计算。只渲染当前页及相邻页，拖动超出 40 点并呈水平意图时翻页；结束后短暂抑制点击，避免拖动变成启动操作。
 
+## 搜索范围
+
+0.5.9 增加持久化的 `PaletteConfiguration.searchScope`，缺失时默认 `currentTab`，可在功能标签设置中选 `global`。全局搜索仅在输入非空白查询时启用，使用各应用数据源已缓存的 `AppSearchIndex`，筛选后按身份与路径去重，固定来源优先。运行来源在全局搜索中保留原始元数据，DOCK 局部搜索仍先排除完整固定列表中的重复项。应用数据更新时重新筛选，鼠标悬停和翻页动画不扫描目录或重建索引。
+
+全局结果使用当前窗口内的一整片分页网格；DOCK 的 `searchRows` 从现有窗口高度计算，不因输入改变窗口大小。清空、空白查询、切换标签或再次呼出恢复原布局和首页。范围变化保留查询、清空选中项和页码。应用网格来源由 `PaletteModules.applicationSearchSources` 提供；未来笔记/词典使用各自的搜索结果类型和打开动作，不应直接加入应用图标结果列表。
+
 ## DOCK 上下分区
 
 `PaletteConfiguration.dockFixedRows / dockRunningRows` 保存独立的两区行数（默认 4 / 2，各 1～20），旧配置缺失时补默认。`PaletteDockLayout` 按指定行数计算区域高度及容量；超出屏幕时减少行数，极短面板才缩小图标并隐藏名字。APP 的 rowCount 独立保留；控制器在每次呼出时计算两种布局，切换标签时保持窗口顶部和水平中心、调整尺寸并避开屏幕边缘，跨屏拖动后按当前屏幕重新适配。

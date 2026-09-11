@@ -11,6 +11,7 @@ final class PaletteInteraction: ObservableObject {
     @Published var gestureOpeningMode: GestureOpeningMode?
     @Published private(set) var moduleID = PaletteModules.dock
     @Published private(set) var query = ""
+    @Published private(set) var searchScope = PaletteSearchScope.currentTab
     @Published private(set) var page = 0
     @Published private(set) var runningPage = 0
     @Published private(set) var activeRegion = PaletteGridRegion.primary
@@ -28,11 +29,13 @@ final class PaletteInteraction: ObservableObject {
     var requestModule: ((String) -> Void)?
     var requestSearchFocus: (() -> Void)?
     private var indexes: [String: AppSearchIndex] = [:]
+    private var globalRunningIndex = AppSearchIndex([])
     private var subscriptions = Set<AnyCancellable>()
     private var waitingForWindowMouseUp = false
     private var suppressLaunchUntil = Date.distantPast
     var capacity: Int { capacity(in: activeRegion) }
-    var isSplit: Bool { moduleID == PaletteModules.dock }
+    var isGlobalSearching: Bool { searchScope.searchesGlobally(query: query) }
+    var isSplit: Bool { moduleID == PaletteModules.dock && !isGlobalSearching }
     func items(in region: PaletteGridRegion) -> [LauncherItem] { region == .running ? runningFilteredItems : filteredItems }
     func page(in region: PaletteGridRegion) -> Int { region == .running ? runningPage : page }
     func capacity(in region: PaletteGridRegion) -> Int {
@@ -63,20 +66,35 @@ final class PaletteInteraction: ObservableObject {
         store.$runningItems.removeDuplicates().sink { [weak self] items in
             self?.replaceIndex(items, moduleID: PaletteModules.running)
         }.store(in: &subscriptions)
+        store.$configuration.map(\.searchScope).removeDuplicates().sink { [weak self] scope in
+            self?.updateSearchScope(scope)
+        }.store(in: &subscriptions)
     }
 
     func replaceIndex(_ items: [LauncherItem], moduleID: String) {
         if moduleID == PaletteModules.dock { fixedItems = items }
-        if moduleID == PaletteModules.running { allRunningItems = items }
+        if moduleID == PaletteModules.running {
+            allRunningItems = items
+            globalRunningIndex = AppSearchIndex(items)
+        }
         if moduleID != PaletteModules.running { indexes[moduleID] = AppSearchIndex(items) }
         if moduleID == PaletteModules.dock || moduleID == PaletteModules.running {
             indexes[PaletteModules.running] = AppSearchIndex(RunningAppList.excludingFixed(allRunningItems, fixed: fixedItems))
         }
-        if moduleID == self.moduleID || (isSplit && moduleID == PaletteModules.running) { refreshResults() }
+        if isGlobalSearching || moduleID == self.moduleID || (isSplit && moduleID == PaletteModules.running) { refreshResults() }
     }
 
     private func refreshResults() {
-        let items = indexes[moduleID]?.filter(query: query) ?? []
+        let items: [LauncherItem]
+        if isGlobalSearching {
+            // Filter cached indexes before deduplication so names from either source
+            // can match. This only runs for query/catalog changes, never drag frames.
+            items = LauncherItem.unique(PaletteModules.applicationSearchSources.flatMap {
+                $0 == PaletteModules.running ? globalRunningIndex.filter(query: query) : indexes[$0]?.filter(query: query) ?? []
+            })
+        } else {
+            items = indexes[moduleID]?.filter(query: query) ?? []
+        }
         if items != filteredItems { filteredItems = items }
         let running = isSplit ? indexes[PaletteModules.running]?.filter(query: query) ?? [] : []
         if running != runningFilteredItems { runningFilteredItems = running }
@@ -88,8 +106,9 @@ final class PaletteInteraction: ObservableObject {
     }
 
     private func configureGrid() {
-        let nextMetrics = isSplit ? dockLayout.metrics : fullMetrics
-        let nextRows = isSplit ? dockLayout.fixedRows : fullRows
+        let isDock = moduleID == PaletteModules.dock
+        let nextMetrics = isDock ? dockLayout.metrics : fullMetrics
+        let nextRows = isDock ? (isGlobalSearching ? dockLayout.searchRows : dockLayout.fixedRows) : fullRows
         if metrics != nextMetrics { metrics = nextMetrics }
         if rows != nextRows { rows = nextRows }
     }
@@ -109,8 +128,8 @@ final class PaletteInteraction: ObservableObject {
         waitingForWindowMouseUp = false
         suppressLaunchUntil = .distantPast
         self.moduleID = moduleID
-        configureGrid()
         query = ""
+        configureGrid()
         resetSelection()
         refreshResults()
         presentationID = UUID()
@@ -127,8 +146,8 @@ final class PaletteInteraction: ObservableObject {
         refreshModule?(id)
         guard id != moduleID else { return }
         moduleID = id
-        configureGrid()
         query = ""
+        configureGrid()
         resetSelection()
         gestureOpeningMode = nil
         refreshResults()
@@ -138,9 +157,19 @@ final class PaletteInteraction: ObservableObject {
     func updateQuery(_ value: String) {
         guard value != query else { return }
         query = value
+        configureGrid()
         resetSelection()
         gestureOpeningMode = nil
         refreshResults()
+    }
+    func updateSearchScope(_ value: PaletteSearchScope) {
+        guard value != searchScope else { return }
+        searchScope = value
+        configureGrid()
+        resetSelection()
+        gestureOpeningMode = nil
+        refreshResults()
+        presentationID = UUID()
     }
     func results(in store: ApplicationStore) -> [LauncherItem] { items(in: activeRegion) }
     func turnPage(_ delta: Int, count: Int, in region: PaletteGridRegion? = nil) {

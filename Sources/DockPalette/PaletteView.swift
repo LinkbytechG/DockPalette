@@ -43,7 +43,8 @@ struct PaletteView: View {
                 .frame(width: 30, height: 36)
                 .overlay(WindowDragHandle())
             HStack(spacing: 6) {
-                PaletteSearchField(query: interaction.query, placeholder: module.searchPlaceholder,
+                PaletteSearchField(query: interaction.query,
+                                   placeholder: interaction.searchScope == .global ? "搜索全部标签中的应用…" : module.searchPlaceholder,
                                    focusID: interaction.searchFocusID, onChange: interaction.updateQuery)
                     .frame(height: 24)
                 if !interaction.query.isEmpty {
@@ -51,6 +52,12 @@ struct PaletteView: View {
                         .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("清空搜索")
                 }
             }
+            Text(interaction.searchScope == .global ? "全局" : "当前标签")
+                .font(.system(size: 10)).foregroundStyle(.secondary)
+                .padding(.horizontal, 7).padding(.vertical, 4)
+                .background(.primary.opacity(0.06), in: Capsule())
+                .help("搜索范围可在设置 → 功能标签中更改")
+                .accessibilityLabel("搜索范围：\(interaction.searchScope.title)")
             Button(action: openSettings) { Image(systemName: "slider.horizontal.3").font(.system(size: 17)) }
                 .buttonStyle(.plain).foregroundStyle(.secondary).help("管理应用与设置").accessibilityLabel("打开设置")
         }.padding(.horizontal, 22).frame(height: 64)
@@ -130,7 +137,7 @@ struct PaletteView: View {
     private var footer: some View {
         HStack(spacing: 8) {
             Text("DockPalette").font(.system(size: 13, weight: .semibold, design: .rounded))
-            Text(interaction.isSplit ? "\(results.count) 固定 · \(interaction.runningFilteredItems.count) 运行" : "\(results.count)").font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
+            Text(interaction.isSplit ? "\(results.count) 固定 · \(interaction.runningFilteredItems.count) 运行" : interaction.isGlobalSearching ? "\(results.count) 个结果 · 全局" : "\(results.count)").font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
             Spacer(minLength: 4)
             Text(interaction.opensOnRelease ? "移动选择 · 松键打开" : "点击打开 · 双指滑动 / 拖动翻页")
                 .font(.system(size: 10)).foregroundStyle(.secondary)

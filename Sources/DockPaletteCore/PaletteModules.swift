@@ -19,6 +19,14 @@ public enum PaletteModules {
     ]
     public static let defaultOrder = registered.map(\.id)
 
+    // Application search has its own source list; future notes/dictionary modules
+    // must supply their own result types instead of being treated as app icons.
+    public static var applicationSearchSources: [String] {
+        registered.filter { $0.content == .applicationGrid }.flatMap {
+            $0.id == dock ? [dock, running] : [$0.id]
+        }
+    }
+
     // Keep unknown IDs in storage so a temporarily unavailable module does not lose its position.
     public static func normalizedOrder(_ order: [String]) -> [String] {
         var seen = Set<String>()
@@ -30,6 +38,21 @@ public enum PaletteModules {
 
     public static func tabHeight(availableHeight: Double, count: Int) -> Double {
         min(84, max(24, (availableHeight - 84 - Double(max(0, count - 1)) * 6) / Double(max(1, count))))
+    }
+}
+
+public enum PaletteSearchScope: String, Codable, CaseIterable, Sendable {
+    case currentTab, global
+
+    public var title: String { self == .currentTab ? "当前标签" : "全局（全部标签）" }
+    public var summary: String {
+        self == .currentTab
+            ? "搜索当前标签的所有页面。DOCK 同时搜索固定与运行中的应用。"
+            : "合并搜索 DOCK 与 APP 中的应用，重复应用只显示一次。清空搜索后恢复当前标签布局。"
+    }
+
+    public func searchesGlobally(query: String) -> Bool {
+        self == .global && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }
 

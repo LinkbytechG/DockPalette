@@ -180,6 +180,7 @@ final class ApplicationStore: ObservableObject {
     func setIconSize(_ value: Int) { configuration.iconSize = PaletteLayout.clampedIconSize(value); persist() }
     func setIconSpacing(_ value: Int) { configuration.iconSpacing = PaletteLayout.clampedIconSpacing(value); persist() }
     func setShowsAppNames(_ value: Bool) { configuration.showsAppNames = value; persist() }
+    func setSearchScope(_ value: PaletteSearchScope) { configuration.searchScope = value; persist() }
     func updateTabSwitching(_ change: (inout PaletteTabSwitching) -> Void) {
         change(&configuration.tabSwitching)
         persist()

@@ -16,6 +16,12 @@ public struct PaletteDockLayout: Equatable, Sendable {
     public let fixedRows: Int
     public let runningRows: Int
 
+    /// A unified search grid occupies the existing Dock panel without resizing it.
+    public var searchRows: Int {
+        let height = fixedHeight + runningHeight + Self.dividerHeight - 32 - 12
+        return max(1, Int(floor((height + metrics.spacing) / (metrics.tileHeight + metrics.spacing))))
+    }
+
     public static func preferredPanelHeight(metrics: PaletteLayout.GridMetrics, fixedRows: Int, runningRows: Int) -> CGFloat {
         let fixed = PaletteLayout.clampedRowCount(fixedRows), running = PaletteLayout.clampedRowCount(runningRows)
         return panelChrome + dividerHeight + 2 * (28 + 12)
