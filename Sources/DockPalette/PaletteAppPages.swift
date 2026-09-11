@@ -6,6 +6,7 @@ import DockPaletteCore
 struct PaletteAppPages: View {
     @Environment(\.paletteTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.paletteTabSwitching) private var tabSwitching
     @ObservedObject var interaction: PaletteInteraction
     let iconCache: PaletteIconCache
     let runningIDs: Set<String>
@@ -25,35 +26,26 @@ struct PaletteAppPages: View {
 
     var body: some View {
         GeometryReader { geometry in
-            PaletteMotionTimeline(motion: motion, onFrame: finishFrame) { position in
-                ZStack {
-                    if results.isEmpty {
-                        VStack(spacing: 10) {
-                            if interaction.moduleID == PaletteModules.apps && catalogLoading { ProgressView() }
-                            Image(systemName: interaction.query.isEmpty ? "square.grid.3x3" : "magnifyingglass")
-                                .font(.system(size: 28)).foregroundStyle(.secondary)
-                            Text(!interaction.query.isEmpty ? "没有匹配的应用" : catalogLoading && interaction.moduleID == PaletteModules.apps ? "正在读取应用…" : region == .running ? "当前没有运行中的 Dock 应用" : "这里还没有应用")
-                                .foregroundStyle(.secondary)
-                        }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    } else {
-                        ForEach(PalettePageMotion.visiblePages(position: position, pageCount: pageCount), id: \.self) { page in
-                            PalettePageGrid(items: Array(results[PalettePaging.range(page: page, itemCount: results.count, capacity: capacity)]),
-                                            metrics: interaction.metrics, selectedID: interaction.selection(in: region),
-                                            runningIDs: runningIDs, iconCache: iconCache, interaction: interaction, region: region, topInset: topInset, theme: theme)
-                                .equatable()
-                                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
-                                .offset(x: (Double(page) - position) * geometry.size.width)
-                                .accessibilityHidden(page != pageIndex)
-                        }
-                    }
+            Group {
+                if results.isEmpty {
+                    VStack(spacing: 10) {
+                        if interaction.moduleID == PaletteModules.apps && catalogLoading { ProgressView() }
+                        Image(systemName: interaction.query.isEmpty ? "square.grid.3x3" : "magnifyingglass")
+                            .font(.system(size: 28)).foregroundStyle(.secondary)
+                        Text(!interaction.query.isEmpty ? "没有匹配的应用" : catalogLoading && interaction.moduleID == PaletteModules.apps ? "正在读取应用…" : region == .running ? "当前没有运行中的 Dock 应用" : "这里还没有应用")
+                            .foregroundStyle(.secondary)
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    PaletteMovingPageStrip(motion: motion, onFrame: finishFrame,
+                                           strip: pageStrip(size: geometry.size))
                 }
-                .frame(width: geometry.size.width, height: geometry.size.height)
             }
             .frame(width: geometry.size.width, height: geometry.size.height).contentShape(Rectangle()).clipped()
             .background(TrackpadPagingView(contextID: .init(presentation: interaction.presentationID,
                                                            module: interaction.moduleID + "." + region.rawValue, query: interaction.query,
                                                            contentRevision: scrollContentRevision),
-                                          enabled: pageCount > 1 && (!interaction.isDragging || interaction.activeRegion == region)) { update in
+                                          enabled: pageCount > 1 && (!interaction.isDragging || interaction.activeRegion == region),
+                                          tabSwitching: tabSwitching) { update in
                 handleScroll(update, width: geometry.size.width)
             })
             .highPriorityGesture(DragGesture(minimumDistance: 8)
@@ -101,6 +93,13 @@ struct PaletteAppPages: View {
         }
     }
 
+    private func pageStrip(size: CGSize) -> PalettePageStrip {
+        PalettePageStrip(items: results, pages: motion.residentPages(pageCount: pageCount), capacity: capacity, pageIndex: pageIndex,
+                         size: size, metrics: interaction.metrics, selectedID: interaction.selection(in: region),
+                         runningIDs: runningIDs, iconCache: iconCache, interaction: interaction,
+                         region: region, topInset: topInset, theme: theme)
+    }
+
     private func beginMotion() {
         interaction.gestureOpeningMode = nil
         interaction.beginDrag(in: region)
@@ -123,7 +122,6 @@ struct PaletteAppPages: View {
             motion.reset(page: motion.targetPage)
             commitMotion()
         }
-        prepareAdjacentIcons(around: motion.targetPage)
     }
 
     private func finishFrame(at time: Double) {
@@ -165,6 +163,72 @@ struct PaletteAppPages: View {
                 _ = iconCache.asset(for: item, size: interaction.metrics.iconSize)
             }
         }
+    }
+}
+
+/// Prepare/equate outside the frame clock. Each frame translates one unchanged subtree;
+/// app-array slicing, page layout and icon requests only run when its inputs actually change.
+struct PaletteMovingPageStrip: View {
+    let motion: PalettePageMotion
+    let onFrame: (Double) -> Void
+    let strip: PalettePageStrip
+
+    var body: some View {
+        let prepared = strip.equatable()
+        PaletteMotionTimeline(motion: motion, onFrame: onFrame) { position in
+            if motion.needsSlidingWindow {
+                slidingStrip(at: position).equatable().offset(x: -position * strip.size.width)
+            } else {
+                prepared.offset(x: -position * strip.size.width)
+            }
+        }
+    }
+
+    private func slidingStrip(at position: Double) -> PalettePageStrip {
+        var copy = strip
+        copy.pages = PalettePageMotion.visiblePages(position: position,
+                                                    pageCount: PalettePaging.pageCount(itemCount: strip.items.count, capacity: strip.capacity))
+        return copy
+    }
+}
+
+/// The full strip stays unchanged throughout ordinary drag/settle frames. Only its parent offset moves.
+struct PalettePageStrip: View, Equatable {
+    let items: [LauncherItem]
+    var pages: ClosedRange<Int>
+    let capacity: Int
+    let pageIndex: Int
+    let size: CGSize
+    let metrics: PaletteLayout.GridMetrics
+    let selectedID: String?
+    let runningIDs: Set<String>
+    let iconCache: PaletteIconCache
+    let interaction: PaletteInteraction
+    let region: PaletteGridRegion
+    let topInset: CGFloat
+    let theme: PaletteTheme
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.pages == rhs.pages && lhs.capacity == rhs.capacity && lhs.pageIndex == rhs.pageIndex
+            && lhs.size == rhs.size && lhs.metrics == rhs.metrics && lhs.selectedID == rhs.selectedID
+            && lhs.region == rhs.region && lhs.topInset == rhs.topInset && lhs.theme == rhs.theme
+            && lhs.runningIDs == rhs.runningIDs && lhs.iconCache === rhs.iconCache
+            && lhs.interaction === rhs.interaction && lhs.items == rhs.items
+    }
+
+    var body: some View {
+        ZStack {
+            ForEach(pages, id: \.self) { page in
+                PalettePageGrid(items: Array(items[PalettePaging.range(page: page, itemCount: items.count, capacity: capacity)]),
+                                metrics: metrics, selectedID: selectedID, runningIDs: runningIDs,
+                                iconCache: iconCache, interaction: interaction, region: region,
+                                topInset: topInset, theme: theme)
+                    .equatable()
+                    .frame(width: size.width, height: size.height, alignment: .top)
+                    .offset(x: Double(page) * size.width)
+                    .accessibilityHidden(page != pageIndex)
+            }
+        }.frame(width: size.width, height: size.height)
     }
 }
 

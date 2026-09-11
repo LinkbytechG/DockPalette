@@ -108,6 +108,7 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
     public var placement = PalettePlacement()
     public var moduleOrder = PaletteModules.defaultOrder
     public var tabAppearances: [String: PaletteTabAppearance] = [:]
+    public var tabSwitching = PaletteTabSwitching()
     public var theme = PaletteTheme()
     public var modules: [PaletteModule] { PaletteModules.ordered(moduleOrder) }
     public var iconSize = PaletteLayout.defaultIconSize
@@ -124,6 +125,7 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, items, followsDock, shortcut, gestureEnabled, gestureChord, gestureOpeningMode, columnCount, activation
         case iconSize, iconSpacing, showsAppNames, rowCount, moduleOrder, placement, tabAppearances, dockFixedRows, dockRunningRows, theme
+        case tabSwitching
     }
 
     public init(from decoder: Decoder) throws {
@@ -148,6 +150,7 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
         moduleOrder = PaletteModules.normalizedOrder(try values.decodeIfPresent([String].self, forKey: .moduleOrder) ?? PaletteModules.defaultOrder)
         placement = try values.decodeIfPresent(PalettePlacement.self, forKey: .placement) ?? PalettePlacement()
         tabAppearances = try values.decodeIfPresent([String: PaletteTabAppearance].self, forKey: .tabAppearances) ?? [:]
+        tabSwitching = try values.decodeIfPresent(PaletteTabSwitching.self, forKey: .tabSwitching) ?? PaletteTabSwitching()
         theme = try values.decodeIfPresent(PaletteTheme.self, forKey: .theme) ?? PaletteTheme()
     }
 }

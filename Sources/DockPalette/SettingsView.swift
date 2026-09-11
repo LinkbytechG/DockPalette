@@ -336,6 +336,30 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("标签顺序") }
             Section {
+                Toggle("按住组合键滚动鼠标，切换侧边标签", isOn: Binding(
+                    get: { store.configuration.tabSwitching.scrollEnabled },
+                    set: { value in store.updateTabSwitching { $0.scrollEnabled = value } }))
+                HStack(spacing: 8) {
+                    Text("按住").foregroundStyle(.secondary)
+                    ForEach(GestureModifier.allCases, id: \.self) { modifier in
+                        Toggle(modifier.rawValue, isOn: Binding(
+                            get: { store.configuration.tabSwitching.scrollModifiers.contains(modifier) },
+                            set: { enabled in store.updateTabSwitching {
+                                if enabled { $0.scrollModifiers.insert(modifier) }
+                                else { $0.scrollModifiers.remove(modifier) }
+                            } }))
+                            .toggleStyle(.button).controlSize(.small)
+                            .accessibilityLabel("标签滚轮组合键 \(modifier.rawValue)")
+                    }
+                    Text("＋ 滚轮").foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                }.disabled(!store.configuration.tabSwitching.scrollEnabled)
+                Text(store.configuration.tabSwitching.scrollModifiers.isEmpty
+                     ? "至少选择一个组合键后，滚轮切换才会生效。"
+                     : "默认 Control＋滚轮。仅在面板内生效：向上选上一个标签，向下选下一个，首尾循环；一次连续滚动只切换一次。Tab 仍选择图标，Control＋Tab 切换标签。")
+                    .font(.caption).foregroundStyle(.secondary)
+            } header: { Text("标签切换") }
+            Section {
                 ForEach(store.configuration.modules) { module in
                     TabAppearanceSettings(store: store, module: module)
                 }

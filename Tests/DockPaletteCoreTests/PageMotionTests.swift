@@ -2,6 +2,43 @@ import XCTest
 @testable import DockPaletteCore
 
 final class PageMotionTests: XCTestCase {
+    func testResidentPagesStayFixedAcrossHalfwayPointAndSpringUntilCommit() {
+        var motion = PalettePageMotion(page: 1)
+        motion.beginDrag(at: 0, pageCount: 5)
+        for translation in stride(from: 0.0, through: -570, by: -15) {
+            motion.drag(translation: translation, width: 600, pageCount: 5)
+            XCTAssertEqual(motion.residentPages(pageCount: 5), 0...2)
+            XCTAssertFalse(motion.needsSlidingWindow)
+        }
+        motion.release(velocity: -200, width: 600, pageCount: 5, at: 1)
+        for frame in 0...50 {
+            let sample = motion.sample(at: 1 + Double(frame) / 60)
+            XCTAssertGreaterThanOrEqual(sample.position, 1.95)
+            XCTAssertEqual(motion.residentPages(pageCount: 5), 0...2, "Do not mount page 3 while settling")
+        }
+        XCTAssertTrue(motion.finishIfSettled(at: 2))
+        XCTAssertEqual(motion.residentPages(pageCount: 5), 1...3)
+    }
+
+    func testRegrabReanchorsOutsideFrameClockAndDistantJumpKeepsBoundedFallback() {
+        var motion = PalettePageMotion(page: 1)
+        motion.move(to: 2, at: 0, pageCount: 8)
+        XCTAssertEqual(motion.residentPages(pageCount: 8), 0...2)
+        let before = motion.sample(at: 0.2)
+        motion.beginDrag(at: 0.2, pageCount: 8)
+        XCTAssertEqual(motion.sample(at: 0.2).position, before.position)
+        XCTAssertEqual(motion.residentPages(pageCount: 8), 1...3)
+        motion.move(to: 7, at: 0.2, pageCount: 8)
+        XCTAssertTrue(motion.needsSlidingWindow)
+        for frame in 0...60 {
+            let position = motion.sample(at: 0.2 + Double(frame) / 60).position
+            XCTAssertLessThanOrEqual(PalettePageMotion.visiblePages(position: position, pageCount: 8).count, 3)
+        }
+        motion.reset(page: 0)
+        XCTAssertFalse(motion.needsSlidingWindow)
+        XCTAssertEqual(motion.residentPages(pageCount: 8), 0...1)
+    }
+
     private func drag(_ translation: Double, page: Int = 0, count: Int = 5) -> PalettePageMotion {
         var motion = PalettePageMotion(page: page)
         motion.beginDrag(at: 0, pageCount: count)

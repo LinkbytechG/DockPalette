@@ -179,6 +179,10 @@ final class ApplicationStore: ObservableObject {
     func setIconSize(_ value: Int) { configuration.iconSize = PaletteLayout.clampedIconSize(value); persist() }
     func setIconSpacing(_ value: Int) { configuration.iconSpacing = PaletteLayout.clampedIconSpacing(value); persist() }
     func setShowsAppNames(_ value: Bool) { configuration.showsAppNames = value; persist() }
+    func updateTabSwitching(_ change: (inout PaletteTabSwitching) -> Void) {
+        change(&configuration.tabSwitching)
+        persist()
+    }
 
     func setThemeColor(_ color: PaletteRGBColor) { configuration.theme.accent = color; persist() }
     func setRunningDotColor(_ color: PaletteRGBColor) { configuration.theme.runningDotColor = color; persist() }

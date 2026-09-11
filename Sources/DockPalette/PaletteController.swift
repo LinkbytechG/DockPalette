@@ -16,6 +16,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
     private var localMonitor: Any?
     private var configurationAtOpen: PaletteConfiguration?
     private var windowDrag: (frame: CGRect, pointer: CGPoint)?
+    private var tabScroll = PaletteTabScroll()
     var onOpenSettings: (() -> Void)?
     var onCancelGesture: (() -> Void)?
 
@@ -48,7 +49,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
         globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.dismiss() }
         }
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .leftMouseDragged, .leftMouseUp, .rightMouseDown]) { [weak self] event in
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel, .leftMouseDown, .leftMouseDragged, .leftMouseUp, .rightMouseDown]) { [weak self] event in
             let consumed = MainActor.assumeIsolated {
                 guard let self else { return false }
                 return self.handle(event) == nil
@@ -84,6 +85,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
         let config = store.configuration
         guard let screen = config.placement.resolvedDisplay(in: store.displays, pointer: pointer) else { return }
         configurationAtOpen = config
+        tabScroll.reset()
         let (app, dock, dockLayout) = presentations(config: config, pointer: pointer, visibleFrame: screen.visibleFrame,
                                                     position: config.placement.resolvedPosition(on: screen, pointer: pointer))
         interaction.begin(moduleID: target, layout: app, mode: gesture ? config.gestureOpeningMode : nil, pointer: pointer, dockLayout: dockLayout)
@@ -129,6 +131,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
     func dismiss() {
         guard panel.isVisible else { return }
         windowDrag = nil
+        tabScroll.reset()
         panel.orderOut(nil)
         interaction.selectedID = nil
         onCancelGesture?()
@@ -145,6 +148,19 @@ final class PaletteController: NSObject, NSWindowDelegate {
 
     private func handle(_ event: NSEvent) -> NSEvent? {
         guard panel.isVisible else { return event }
+        if event.type == .scrollWheel {
+            guard event.window === panel, windowDrag == nil, NSEvent.pressedMouseButtons & 1 == 0 else {
+                tabScroll.reset()
+                return event
+            }
+            switch PaletteTabScrollInput.receive(event, configuration: store.configuration.tabSwitching, tracker: &tabScroll) {
+            case .passThrough: return event
+            case .consumed: return nil
+            case .switchTab(let delta):
+                cycleModule(delta)
+                return nil
+            }
+        }
         if event.type == .leftMouseDown, event.window === panel,
            PaletteWindowDrag.canStart(at: event.locationInWindow, size: panel.frame.size) {
             windowDrag = (panel.frame, panel.convertPoint(toScreen: event.locationInWindow))
@@ -179,9 +195,8 @@ final class PaletteController: NSObject, NSWindowDelegate {
             if modules.indices.contains(index) { interaction.activateModule(modules[index].id) }
             return nil
         }
-        if event.keyCode == 48, flags.contains(.control), let index = modules.firstIndex(where: { $0.id == interaction.moduleID }) {
-            let delta = flags.contains(.shift) ? modules.count - 1 : 1
-            interaction.activateModule(modules[(index + delta) % modules.count].id)
+        if event.keyCode == 48, flags == .control || flags == [.control, .shift] {
+            cycleModule(flags.contains(.shift) ? -1 : 1)
             return nil
         }
         if !flags.intersection([.command, .option, .control]).isEmpty { return event }
@@ -207,5 +222,12 @@ final class PaletteController: NSObject, NSWindowDelegate {
         default: return event
         }
         return nil
+    }
+
+    private func cycleModule(_ delta: Int) {
+        if let id = PaletteTabSwitching.destination(current: interaction.moduleID,
+                                                     order: store.configuration.modules.map(\.id), delta: delta) {
+            interaction.activateModule(id)
+        }
     }
 }

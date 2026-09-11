@@ -38,6 +38,7 @@ struct PaletteView: View {
         .onChange(of: interaction.searchFocusID) { _ in searchFocused = true }
         .onAppear { searchFocused = true }
         .paletteTheme(theme)
+        .environment(\.paletteTabSwitching, store.configuration.tabSwitching)
     }
 
     private var searchBar: some View {
@@ -127,9 +128,7 @@ struct PaletteView: View {
     }
 
     private func turnPage(_ direction: Int, in region: PaletteGridRegion) {
-        withAnimation(.easeOut(duration: 0.18)) {
-            interaction.turnPage(direction, count: interaction.items(in: region).count, in: region)
-        }
+        interaction.turnPage(direction, count: interaction.items(in: region).count, in: region)
     }
 
     private var footer: some View {

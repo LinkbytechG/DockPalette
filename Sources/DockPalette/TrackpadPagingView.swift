@@ -12,6 +12,7 @@ struct TrackpadPagingView: NSViewRepresentable {
     }
     let contextID: ContextID
     let enabled: Bool
+    let tabSwitching: PaletteTabSwitching
     let update: (PaletteScrollPaging.Update) -> Void
 
     func makeNSView(context: Context) -> ScrollObserver { ScrollObserver() }
@@ -19,6 +20,7 @@ struct TrackpadPagingView: NSViewRepresentable {
         if view.contextID != contextID || !enabled { view.reset() }
         view.contextID = contextID
         view.enabled = enabled
+        view.tabSwitching = tabSwitching
         view.update = update
     }
     static func dismantleNSView(_ view: ScrollObserver, coordinator: ()) { view.stop() }
@@ -26,6 +28,7 @@ struct TrackpadPagingView: NSViewRepresentable {
     final class ScrollObserver: NSView {
         var contextID: ContextID?
         var enabled = true
+        var tabSwitching = PaletteTabSwitching()
         var update: ((PaletteScrollPaging.Update) -> Void)?
         private var tracker = PaletteScrollPaging()
         private var monitor: Any?
@@ -59,6 +62,12 @@ struct TrackpadPagingView: NSViewRepresentable {
         }
 
         private func handle(_ event: NSEvent) -> NSEvent? {
+            // Leave the configured chord to the panel-wide tab handler regardless of monitor order.
+            if tabSwitching.matches(PaletteTabScrollInput.modifiers(event.modifierFlags)) {
+                if tracker.isHorizontal { update?(.finished(.init(cancelled: true))) }
+                reset()
+                return event
+            }
             guard enabled, let window, window.isVisible, event.window === window,
                   !isHiddenOrHasHiddenAncestor,
                   bounds.contains(convert(event.locationInWindow, from: nil)),

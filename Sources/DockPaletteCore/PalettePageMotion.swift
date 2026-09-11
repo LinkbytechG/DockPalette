@@ -14,6 +14,7 @@ public struct PalettePageMotion: Sendable {
         let start: Double
     }
     public private(set) var targetPage = 0
+    public private(set) var renderAnchor = 0
     public private(set) var isDragging = false
     public var isSettling: Bool { spring != nil }
     public var isActive: Bool { isDragging || isSettling }
@@ -28,6 +29,7 @@ public struct PalettePageMotion: Sendable {
 
     public mutating func reset(page: Int) {
         targetPage = max(0, page)
+        renderAnchor = targetPage
         position = Double(targetPage)
         rawPosition = position
         dragOrigin = position
@@ -50,6 +52,7 @@ public struct PalettePageMotion: Sendable {
     public mutating func beginDrag(at time: Double, pageCount: Int) {
         position = sample(at: time).position
         dragPage = Self.bounded(Int(position.rounded()), pageCount)
+        renderAnchor = dragPage
         let lower = Double(max(0, dragPage - 1))
         let upper = Double(min(max(0, pageCount - 1), dragPage + 1))
         func unRubber(_ distance: Double) -> Double { distance / (0.55 * max(0.01, 1 - distance / 0.32)) }
@@ -86,6 +89,7 @@ public struct PalettePageMotion: Sendable {
 
     public mutating func move(to page: Int, at time: Double, pageCount: Int) {
         let current = sample(at: time)
+        renderAnchor = Self.bounded(Int(current.position.rounded()), pageCount)
         targetPage = Self.bounded(page, pageCount)
         spring = Spring(position: current.position, velocity: current.velocity, start: time)
         isDragging = false
@@ -104,6 +108,13 @@ public struct PalettePageMotion: Sendable {
     public static func visiblePages(position: Double, pageCount: Int) -> ClosedRange<Int> {
         let center = bounded(Int(position.rounded()), pageCount)
         return max(0, center - 1)...min(max(0, pageCount - 1), center + 1)
+    }
+
+    /// Keep the same prepared neighbors through an adjacent drag and its settling animation.
+    /// A distant page-button jump still follows the viewport with a bounded sliding window.
+    public var needsSlidingWindow: Bool { !isDragging && abs(targetPage - renderAnchor) > 1 }
+    public func residentPages(pageCount: Int) -> ClosedRange<Int> {
+        Self.visiblePages(position: Double(renderAnchor), pageCount: pageCount)
     }
 
     private static func bounded(_ page: Int, _ count: Int) -> Int { min(max(0, page), max(0, count - 1)) }
