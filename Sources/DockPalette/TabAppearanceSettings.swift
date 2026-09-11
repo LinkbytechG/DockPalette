@@ -43,9 +43,13 @@ struct TabAppearanceSettings: View {
     var body: some View {
         HStack(spacing: 16) {
             Text(module.title).font(.headline).frame(width: 44, alignment: .leading)
-            colorRow("选中", background: .selectedBackground, text: .selectedText)
-            colorRow("未选中", background: .unselectedBackground, text: .unselectedText)
-            Spacer(minLength: 4)
+            HStack(spacing: 20) {
+                colorRow("选中", background: .selectedBackground, text: .selectedText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Divider().frame(height: 34)
+                colorRow("未选中", background: .unselectedBackground, text: .unselectedText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             HStack(spacing: 8) {
                 preview(selected: true)
                 preview(selected: false)
@@ -59,12 +63,12 @@ struct TabAppearanceSettings: View {
 
     private func colorRow(_ title: String, background: PaletteTabColorRole, text: PaletteTabColorRole) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.caption.weight(.bold)).foregroundStyle(.primary)
             HStack(spacing: 10) {
                 colorPicker("底色", state: title, role: background)
                 colorPicker("文字", state: title, role: text)
             }
-        }
+        }.fixedSize(horizontal: true, vertical: false)
     }
 
     private func colorPicker(_ title: String, state: String, role: PaletteTabColorRole) -> some View {
