@@ -6,7 +6,6 @@ struct PaletteView: View {
     @ObservedObject var store: ApplicationStore
     @ObservedObject var interaction: PaletteInteraction
     let openSettings: () -> Void
-    @FocusState private var searchFocused: Bool
     private var theme: PaletteTheme { store.configuration.theme }
     private var results: [LauncherItem] { interaction.filteredItems }
     private var module: PaletteModule { store.configuration.modules.first { $0.id == interaction.moduleID } ?? PaletteModules.registered[0] }
@@ -34,9 +33,6 @@ struct PaletteView: View {
             .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.2)))
             tabRail
         }
-        .onChange(of: interaction.presentationID) { _ in searchFocused = true }
-        .onChange(of: interaction.searchFocusID) { _ in searchFocused = true }
-        .onAppear { searchFocused = true }
         .paletteTheme(theme)
         .environment(\.paletteTabSwitching, store.configuration.tabSwitching)
     }
@@ -47,11 +43,11 @@ struct PaletteView: View {
                 .frame(width: 30, height: 36)
                 .overlay(WindowDragHandle())
             HStack(spacing: 6) {
-                TextField(module.searchPlaceholder, text: Binding(get: { interaction.query }, set: interaction.updateQuery))
-                    .textFieldStyle(.plain).font(.system(size: 17)).focused($searchFocused)
-                    .accessibilityLabel("搜索应用")
+                PaletteSearchField(query: interaction.query, placeholder: module.searchPlaceholder,
+                                   focusID: interaction.searchFocusID, onChange: interaction.updateQuery)
+                    .frame(height: 24)
                 if !interaction.query.isEmpty {
-                    Button { interaction.updateQuery(""); searchFocused = true } label: { Image(systemName: "xmark.circle.fill") }
+                    Button { interaction.updateQuery(""); interaction.requestSearchFocus?() } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("清空搜索")
                 }
             }
@@ -66,7 +62,7 @@ struct PaletteView: View {
             let height = PaletteModules.tabHeight(availableHeight: geometry.size.height, count: store.configuration.modules.count)
             VStack(spacing: 6) {
                 ForEach(store.configuration.modules) { tab in
-                    Button { interaction.activateModule(tab.id) } label: {
+                    Button { interaction.requestModule?(tab.id) } label: {
                         PaletteTabLabel(title: tab.title,
                                         appearance: store.configuration.tabAppearances[tab.id] ?? PaletteTabAppearance(),
                                         selected: interaction.moduleID == tab.id, height: height)

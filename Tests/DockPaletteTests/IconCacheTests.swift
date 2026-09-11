@@ -119,6 +119,61 @@ final class IconCacheTests: XCTestCase {
         XCTAssertFalse(original === cache.asset(for: moved, size: 48))
     }
 
+    @MainActor func testCatalogIconsStayReadyAfterAllPageAndTabOwnersAreDestroyed() async throws {
+        let entries = NSCache<NSString, PaletteIconAsset>()
+        let loader = Loader()
+        let cache = PaletteIconCache(entries: entries, loader: { loader.load($0, pixels: $1) })
+        let items = (0..<380).map { LauncherItem(name: "App \($0)", path: "/Synthetic/\($0).app") }
+        cache.prepareCatalog(items, size: 48)
+        for item in items { await waitForBitmap(cache.asset(for: item, size: 48), pixels: 96) }
+        // Unlike the mounted-tile regression, neither a view nor this test keeps asset owners.
+        // Revisit every page in reverse order and switch away/back after NSCache evicts everything.
+        entries.removeAllObjects()
+        for item in items.reversed() {
+            XCTAssertNotNil(cache.asset(for: item, size: 48).bitmap, "Re-entering \(item.name) showed a placeholder")
+        }
+        cache.prepareCatalog(items, size: 48)
+        entries.removeAllObjects()
+        for item in items { XCTAssertNotNil(cache.asset(for: item, size: 48).bitmap) }
+        XCTAssertEqual(loader.count, 380, "Revisiting pages and tabs must not restart icon loading")
+        XCTAssertEqual(cache.retainedCost, 380 * 96 * 96 * 4)
+    }
+
+    @MainActor func testRemovedCatalogIconIsReleasedWithoutDiscardingRemainingIcons() async throws {
+        let entries = NSCache<NSString, PaletteIconAsset>()
+        let loader = Loader()
+        let cache = PaletteIconCache(entries: entries, loader: { loader.load($0, pixels: $1) })
+        let items = (0..<2).map { LauncherItem(name: "App \($0)", path: "/Synthetic/\($0).app") }
+        cache.prepareCatalog(items, size: 48)
+        for item in items { await waitForBitmap(cache.asset(for: item, size: 48), pixels: 96) }
+        weak let removed = cache.asset(for: items[0], size: 48)
+        entries.removeAllObjects()
+        cache.prepareCatalog([items[1]], size: 48)
+        XCTAssertNil(removed)
+        XCTAssertNotNil(cache.asset(for: items[1], size: 48).bitmap)
+        XCTAssertEqual(cache.retainedCost, 96 * 96 * 4)
+    }
+
+    @MainActor func testCatalogRetentionBudgetIncludesUpgradesAndEvictsLeastRecentlyUsed() async throws {
+        let entries = NSCache<NSString, PaletteIconAsset>()
+        let loader = Loader()
+        let limit = 2 * 64 * 64 * 4
+        let cache = PaletteIconCache(entries: entries, retentionLimit: limit, loader: { loader.load($0, pixels: $1) })
+        let items = (0..<3).map { LauncherItem(name: "App \($0)", path: "/Synthetic/\($0).app") }
+        cache.prepareCatalog(items, size: 32)
+        for item in items.prefix(2) { await waitForBitmap(cache.asset(for: item, size: 32), pixels: 64) }
+        weak let oldest = cache.asset(for: items[0], size: 32)
+        _ = cache.asset(for: items[1], size: 32) // Make item 0 the least recent again.
+        entries.removeAllObjects()
+        await waitForBitmap(cache.asset(for: items[2], size: 32), pixels: 64)
+        XCTAssertNil(oldest)
+        XCTAssertEqual(cache.retainedCost, limit)
+        let upgraded = cache.asset(for: items[2], size: 64)
+        XCTAssertNotNil(upgraded.bitmap, "An upgrade must keep the previous resolution visible")
+        await waitForBitmap(upgraded, pixels: 128)
+        XCTAssertLessThanOrEqual(cache.retainedCost, limit)
+    }
+
     @MainActor func testRenderedPageKeepsEveryIconThroughEvictionHoverAndTranslation() async throws {
         let entries = NSCache<NSString, PaletteIconAsset>()
         let loader = Loader()

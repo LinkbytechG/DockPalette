@@ -10,7 +10,14 @@ private final class LauncherPanel: NSPanel {
 @MainActor
 final class PaletteController: NSObject, NSWindowDelegate {
     private let store: ApplicationStore
-    private let interaction = PaletteInteraction()
+    private struct ModuleView {
+        let interaction: PaletteInteraction
+        let hosting: NSHostingView<PaletteView>
+    }
+    private var moduleViews: [String: ModuleView] = [:]
+    private var activeModuleID = PaletteModules.dock
+    private var interaction: PaletteInteraction { moduleView(for: activeModuleID).interaction }
+    private let content = NSView()
     private var panel: LauncherPanel!
     private var globalClickMonitor: Any?
     private var localMonitor: Any?
@@ -23,7 +30,6 @@ final class PaletteController: NSObject, NSWindowDelegate {
     init(store: ApplicationStore) {
         self.store = store
         super.init()
-        interaction.connect(to: store)
         panel = LauncherPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                               backing: .buffered, defer: false)
         panel.title = "DockPalette 快捷启动"
@@ -40,12 +46,8 @@ final class PaletteController: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
         panel.delegate = self
-        panel.contentView = NSHostingView(rootView: PaletteView(store: store, interaction: interaction) { [weak self] in
-            self?.dismiss()
-            self?.onOpenSettings?()
-        })
-        interaction.select = { [weak self] id in self?.launch(id) }
-        interaction.didActivateModule = { [weak self] id in self?.resizeForModule(id) }
+        content.autoresizesSubviews = false
+        panel.contentView = content
         globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.dismiss() }
         }
@@ -64,6 +66,44 @@ final class PaletteController: NSObject, NSWindowDelegate {
                                                           name: NSWorkspace.willSleepNotification, object: nil)
     }
 
+    private func moduleView(for id: String) -> ModuleView {
+        if let existing = moduleViews[id] { return existing }
+        let interaction = PaletteInteraction()
+        interaction.connect(to: store)
+        interaction.activateModule(id)
+        interaction.select = { [weak self] item in self?.launch(item) }
+        interaction.requestModule = { [weak self] module in self?.activateModule(module) }
+        interaction.requestSearchFocus = { [weak self] in self?.focusSearch() }
+        let hosting = NSHostingView(rootView: PaletteView(store: store, interaction: interaction) { [weak self] in
+            self?.dismiss()
+            self?.onOpenSettings?()
+        })
+        // PaletteLayout owns the bounds; no intrinsic/min/max probes are needed.
+        hosting.sizingOptions = []
+        let view = ModuleView(interaction: interaction, hosting: hosting)
+        moduleViews[id] = view
+        return view
+    }
+
+    private func mount(_ view: ModuleView, frame: CGRect) {
+        // Retain mounted hosts as well as their models. Reattaching a host on every switch
+        // makes AppKit/SwiftUI rebuild focus responders even when the grid itself is cached.
+        for child in content.subviews where child !== view.hosting { child.isHidden = true }
+        if panel.frame != frame { panel.setFrame(frame, display: false) }
+        let bounds = CGRect(origin: .zero, size: frame.size)
+        if view.hosting.frame != bounds { view.hosting.frame = bounds }
+        if view.hosting.superview !== content {
+            view.hosting.isHidden = true
+            content.addSubview(view.hosting)
+        }
+        view.hosting.isHidden = false
+    }
+
+    private func focusSearch() {
+        guard panel.isVisible else { return }
+        interaction.searchFocusID = UUID()
+    }
+
     func toggle() {
         if panel.isVisible { dismiss() } else { show(gesture: false) }
     }
@@ -75,7 +115,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
         let target = store.configuration.modules.first { $0.id == requestedModule }?.id
             ?? store.configuration.modules.first?.id ?? PaletteModules.dock
         if panel.isVisible {
-            if moduleID != nil { interaction.activateModule(target) }
+            if moduleID != nil { activateModule(target) }
             return
         }
         store.refreshDockIfNeeded()
@@ -88,9 +128,12 @@ final class PaletteController: NSObject, NSWindowDelegate {
         tabScroll.reset()
         let (app, dock, dockLayout) = presentations(config: config, pointer: pointer, visibleFrame: screen.visibleFrame,
                                                     position: config.placement.resolvedPosition(on: screen, pointer: pointer))
-        interaction.begin(moduleID: target, layout: app, mode: gesture ? config.gestureOpeningMode : nil, pointer: pointer, dockLayout: dockLayout)
-        panel.setFrame(target == PaletteModules.dock ? dock.frame : app.frame, display: true)
+        activeModuleID = target
+        let view = moduleView(for: target)
+        mount(view, frame: target == PaletteModules.dock ? dock.frame : app.frame)
+        view.interaction.begin(moduleID: target, layout: app, mode: gesture ? config.gestureOpeningMode : nil, pointer: pointer, dockLayout: dockLayout)
         panel.makeKeyAndOrderFront(nil)
+        focusSearch()
     }
 
     private func presentations(config: PaletteConfiguration, pointer: CGPoint, visibleFrame: CGRect, position: PalettePosition)
@@ -109,13 +152,20 @@ final class PaletteController: NSObject, NSWindowDelegate {
         return (app, dock, dockLayout)
     }
 
-    private func resizeForModule(_ id: String) {
+    private func activateModule(_ id: String) {
         guard panel.isVisible, let config = configurationAtOpen, let screen = panel.screen else { return }
+        guard id != activeModuleID, store.configuration.modules.contains(where: { $0.id == id }) else { return }
+        if id == PaletteModules.dock { store.refreshRunningApps() }
         // Refit on the current screen if the user dragged the panel to another display.
         let (app, dock, dockLayout) = presentations(config: config, pointer: .zero, visibleFrame: screen.visibleFrame, position: .center)
-        interaction.updateLayouts(app: app, dock: dockLayout)
+        activeModuleID = id
+        let view = moduleView(for: id)
         let size = id == PaletteModules.dock ? dock.frame.size : app.frame.size
-        panel.setFrame(PaletteLayout.resizedFrame(panel.frame, size: size, visibleFrame: screen.visibleFrame), display: true)
+        let frame = PaletteLayout.resizedFrame(panel.frame, size: size, visibleFrame: screen.visibleFrame)
+        mount(view, frame: frame)
+        // Publish query/page resets after resizing; setFrame must not flush a dirty grid tree.
+        view.interaction.begin(moduleID: id, layout: app, mode: nil, pointer: NSEvent.mouseLocation, dockLayout: dockLayout)
+        focusSearch()
     }
 
     func finishGesture() {
@@ -188,11 +238,11 @@ final class PaletteController: NSObject, NSWindowDelegate {
         let editor = panel.firstResponder as? NSTextView
         if editor?.hasMarkedText() == true { return event }
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        if flags.contains(.command), event.keyCode == 3 { interaction.searchFocusID = UUID(); return nil }
+        if flags.contains(.command), event.keyCode == 3 { focusSearch(); return nil }
         let modules = store.configuration.modules
         let tabKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
         if flags == .command, let index = tabKeys.firstIndex(of: event.keyCode) {
-            if modules.indices.contains(index) { interaction.activateModule(modules[index].id) }
+            if modules.indices.contains(index) { activateModule(modules[index].id) }
             return nil
         }
         if event.keyCode == 48, flags == .control || flags == [.control, .shift] {
@@ -227,7 +277,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
     private func cycleModule(_ delta: Int) {
         if let id = PaletteTabSwitching.destination(current: interaction.moduleID,
                                                      order: store.configuration.modules.map(\.id), delta: delta) {
-            interaction.activateModule(id)
+            activateModule(id)
         }
     }
 }

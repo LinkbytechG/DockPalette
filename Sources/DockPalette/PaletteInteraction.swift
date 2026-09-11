@@ -25,6 +25,8 @@ final class PaletteInteraction: ObservableObject {
     private var fixedItems: [LauncherItem] = []
     private var allRunningItems: [LauncherItem] = []
     var didActivateModule: ((String) -> Void)?
+    var requestModule: ((String) -> Void)?
+    var requestSearchFocus: (() -> Void)?
     private var indexes: [String: AppSearchIndex] = [:]
     private var subscriptions = Set<AnyCancellable>()
     private var waitingForWindowMouseUp = false
@@ -86,8 +88,10 @@ final class PaletteInteraction: ObservableObject {
     }
 
     private func configureGrid() {
-        metrics = isSplit ? dockLayout.metrics : fullMetrics
-        rows = isSplit ? dockLayout.fixedRows : fullRows
+        let nextMetrics = isSplit ? dockLayout.metrics : fullMetrics
+        let nextRows = isSplit ? dockLayout.fixedRows : fullRows
+        if metrics != nextMetrics { metrics = nextMetrics }
+        if rows != nextRows { rows = nextRows }
     }
 
     private func resetSelection() {
@@ -115,7 +119,7 @@ final class PaletteInteraction: ObservableObject {
     func updateLayouts(app: PaletteLayout.PagedPresentation, dock: PaletteDockLayout) {
         fullMetrics = app.metrics
         fullRows = app.rows
-        dockLayout = dock
+        if dockLayout != dock { dockLayout = dock }
         configureGrid()
     }
 

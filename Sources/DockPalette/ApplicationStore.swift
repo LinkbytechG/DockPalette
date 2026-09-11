@@ -90,6 +90,7 @@ final class ApplicationStore: ObservableObject {
             guard let self else { return }
             // A temporary scan failure must not erase an already usable catalog.
             if !snapshot.items.isEmpty || self.catalogItems.isEmpty { self.catalogItems = snapshot.items }
+            self.preparePaletteIcons()
             self.catalogSource = snapshot.source
             self.lastCatalogRefresh = Date()
             self.catalogLoading = false
@@ -306,11 +307,17 @@ final class ApplicationStore: ObservableObject {
         }
         let snapshot = RunningAppList.ordered(candidates, preferred: items, previous: runningItems)
         if snapshot != runningItems { runningItems = snapshot }
+        preparePaletteIcons()
     }
 
     private func persist() {
+        preparePaletteIcons()
         guard canPersist else { return }
         do { try file.save(configuration) }
         catch { message = "配置未能保存：\(error.localizedDescription)" }
+    }
+
+    private func preparePaletteIcons() {
+        paletteIcons.prepareCatalog(items + runningItems + catalogItems, size: CGFloat(configuration.iconSize))
     }
 }

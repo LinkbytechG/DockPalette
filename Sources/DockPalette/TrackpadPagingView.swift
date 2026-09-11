@@ -96,7 +96,7 @@ struct TrackpadPagingView: NSViewRepresentable {
                     MainActor.assumeIsolated {
                         guard let self else { return }
                         self.quietTimer = nil
-                        let result = self.tracker.finish(cancelled: self.window?.isVisible != true)
+                        let result = self.tracker.finish(cancelled: self.window?.isVisible != true || self.isHiddenOrHasHiddenAncestor)
                         if result != .ignored { self.update?(result) }
                     }
                 }
