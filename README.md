@@ -44,10 +44,12 @@
 
 ```sh
 ./scripts/build.sh
-open build/DockPalette.app
+open ~/Library/Caches/DockPalette/DockPalette.app
 ```
 
-构建脚本生成当前机器架构的原生 `.app`，默认进行本机 ad-hoc 签名。产物是本地开发版本，尚未进行 Developer ID 签名或公证。可直接在项目的 `build` 目录运行。每次构建都会先删除旧的 `build/DockPalette.app` 再重新生成。
+构建脚本生成当前机器架构的原生 `.app`，默认进行本机 ad-hoc 签名。产物是本地开发版本，尚未进行 Developer ID 签名或公证。每次构建都会先删除旧的 `DockPalette.app` 再重新生成。
+
+构建产物默认放在 `~/Library/Caches/DockPalette`（编译中间文件在其中的 `swift/`），不放在项目目录里。项目位于同步盘（例如 `~/Library/CloudStorage` 下的群晖 Synology Drive）时，系统会给盘内每个文件加上 Finder 与 File Provider 扩展属性，`codesign` 会因此拒绝签名，在同步客户端里排除 `build/` 也无效。需要放到别处时设置 `DOCKPALETTE_BUILD_DIR`（相对路径按项目目录解析），但不要指向同步盘。签名前脚本还会清除 `.app` 上的扩展属性。
 
 ad-hoc 签名每次构建都会变化，macOS 会因此忘记之前授予的辅助功能权限（鼠标点击与侧键呼出需要）。如果本机钥匙串里有自签名或 Apple Development 证书，可以用它签名，重新构建后授权仍然有效：
 
@@ -60,8 +62,10 @@ SIGN_IDENTITY="Apple Development: 你的名字 (TEAMID)" ./scripts/build.sh
 测试：
 
 ```sh
-swift test --scratch-path build/swift
+swift test --scratch-path ~/Library/Caches/DockPalette/swift
 ```
+
+测试与打包共用同一个构建目录；设置了 `DOCKPALETTE_BUILD_DIR` 时，把路径换成该目录下的 `swift`。测试包同样需要签名，所以也不能放在同步盘里。
 
 ## 配置与范围
 

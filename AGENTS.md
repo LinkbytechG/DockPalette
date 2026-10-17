@@ -5,5 +5,5 @@
 - Default activation is Option + Command plus pointer movement, keeping the panel open on key release until an icon is clicked. Release-to-open remains optional. Option + Space belongs to another user app and must remain unregistered by default.
 - Never modify the system Dock preferences or move the system Dock. Dock import/sync is read-only and must preserve the existing launcher list on read failures.
 - Keep application positions stable and preserve user configuration. Do not use the user's live settings for destructive test cases; DOCKPALETTE_DATA_DIR can isolate GUI test state.
-- Validate meaningful changes with `swift test --scratch-path build/swift`; package with `./scripts/build.sh` and inspect the native UI for visual/interaction changes.
+- Validate meaningful changes with `swift test --scratch-path ~/Library/Caches/DockPalette/swift`; package with `./scripts/build.sh` (output in `~/Library/Caches/DockPalette`, overridable with `DOCKPALETTE_BUILD_DIR`) and inspect the native UI for visual/interaction changes. Keep build output out of the synced project folder: File Provider attributes there make codesign fail.
 - Do not commit build products or local user configuration.
