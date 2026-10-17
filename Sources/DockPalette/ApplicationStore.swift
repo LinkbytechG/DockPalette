@@ -9,7 +9,8 @@ struct StoreEnvironment {
     var dataDirectory: URL
     /// Read-only. Must never write to the Dock's preferences.
     var readDock: () throws -> [LauncherItem]
-    var loadCatalog: @Sendable (String?) -> AppCatalogSnapshot
+    /// Scans the app folders, reading Launchpad's database first when asked. Read-only.
+    var loadCatalog: @Sendable (_ excluding: String?, _ includesLaunchpad: Bool) -> AppCatalogSnapshot
     var ownBundleIdentifier: String?
     /// Workspace notifications plus the Dock sync timer; off for tests.
     var monitorsSystem = true
@@ -27,7 +28,7 @@ struct StoreEnvironment {
                  let value = CFPreferencesCopyAppValue("persistent-apps" as CFString, "com.apple.dock" as CFString)
                  return try DockImporter.parse(persistentApps: value)
              },
-             loadCatalog: { AppCatalog.load(excluding: $0) },
+             loadCatalog: { AppCatalog.load(excluding: $0, includesLaunchpad: $1) },
              ownBundleIdentifier: Bundle.main.bundleIdentifier)
     }
 
@@ -52,7 +53,7 @@ struct StoreEnvironment {
     }
 }
 
-/// DOCK and APP each own an interaction model. Share the normalized search text instead of building it twice.
+/// Every tab owns an interaction model. Share the normalized search text instead of building it per tab.
 @MainActor
 final class SearchIndexCache {
     private var entries: [(items: [LauncherItem], index: AppSearchIndex)] = []
@@ -61,18 +62,32 @@ final class SearchIndexCache {
         if let hit = entries.first(where: { $0.items == items }) { return hit.index }
         let index = AppSearchIndex(items)
         entries.insert((items, index), at: 0)
-        if entries.count > 8 { entries.removeLast() }
+        if entries.count > 16 { entries.removeLast() }
         return index
     }
 }
 
+/// A tab's lists, published together so each panel re-indexes once per change.
+struct TabItemList: Equatable {
+    var visible: [LauncherItem] = []
+    /// Hidden apps included: a global search still finds them.
+    var all: [LauncherItem] = []
+    /// APP only: installed since an independent list last offered new apps.
+    var new: [LauncherItem] = []
+}
+
 @MainActor
 final class ApplicationStore: ObservableObject {
+    static let customTitleRule = "标签名称不能为空，最多 4 个汉字或 8 个字母。"
+
     @Published private(set) var configuration = PaletteConfiguration() {
         didSet {
-            guard oldValue.items != configuration.items || oldValue.iconSize != configuration.iconSize else { return }
+            if oldValue.apps != configuration.apps { recomputeApps() }
+            if oldValue.dockAllItems != configuration.dockAllItems || oldValue.dockHidden != configuration.dockHidden { recomputeDock() }
+            guard oldValue.items != configuration.items || oldValue.iconSize != configuration.iconSize
+                    || oldValue.customModules != configuration.customModules else { return }
             if oldValue.items != configuration.items {
-                let ids = Set(configuration.items.map(\.id))
+                let ids = Set((dockList.all + appsList.all + customItems).map(\.id))
                 icons = icons.filter { ids.contains($0.key) }
                 missingItems.removeAll()
             }
@@ -87,7 +102,11 @@ final class ApplicationStore: ObservableObject {
     @Published private(set) var configurationReadFailed = false
     @Published private(set) var runningBundleIDs = Set<String>()
     @Published private(set) var runningItems: [LauncherItem] = []
+    /// The raw scan. The APP tab shows `appsList`, which applies following, hiding and the independent list.
     @Published private(set) var catalogItems: [LauncherItem] = []
+    @Published private(set) var appsList = TabItemList()
+    /// The DOCK tab's fixed list after following, hiding and hand-added apps; `items` is the stored list itself.
+    @Published private(set) var dockList = TabItemList()
     @Published private(set) var catalogLoading = false
     @Published private(set) var catalogSource = "正在读取应用…"
     @Published private(set) var displays: [PaletteDisplay] = []
@@ -98,6 +117,10 @@ final class ApplicationStore: ObservableObject {
     private let file: ConfigurationFile
     private var lastCatalogRefresh = Date.distantPast
     private var catalogGeneration = 0
+    /// A forced scan asked for while another was running, for example after the source changed.
+    private var catalogRefreshQueued = false
+    /// An independent APP list waits for a complete scan with the chosen source before it is replaced.
+    private var pendingAppsResync = false
     private var pendingSave: DispatchWorkItem?
     private var syncTimer: Timer?
     private var observers: [NSObjectProtocol] = []
@@ -124,6 +147,9 @@ final class ApplicationStore: ObservableObject {
                 ? "首次导入未完成：\(ConfigurationFile.describe(error))"
                 : "配置读取失败的原因：\(ConfigurationFile.describe(error))"
         }
+        // Property observers do not run during init.
+        recomputeDock()
+        recomputeApps()
         flushPendingSave()
         refreshRunningApps()
         refreshCatalog()
@@ -152,27 +178,33 @@ final class ApplicationStore: ObservableObject {
     }
 
     var items: [LauncherItem] { configuration.items }
-    var unfixedRunningItems: [LauncherItem] { RunningAppList.excludingFixed(runningItems, fixed: items) }
+    /// Running apps the DOCK tab shows below its fixed list; a hidden fixed app may appear here.
+    var unfixedRunningItems: [LauncherItem] { RunningAppList.excludingFixed(runningItems, fixed: dockList.visible) }
 
     func items(for moduleID: String) -> [LauncherItem] {
         switch moduleID {
-        case PaletteModules.dock: return items
-        case PaletteModules.apps: return catalogItems
+        case PaletteModules.dock: return dockList.visible
+        case PaletteModules.apps: return appsList.visible
         case PaletteModules.running: return runningItems
-        default: return []
+        default: return configuration.customModules.first { $0.id == moduleID }?.items ?? []
         }
     }
 
     func refreshCatalog(force: Bool = false) {
-        guard !catalogLoading, force || Date().timeIntervalSince(lastCatalogRefresh) > 30 else { return }
+        guard !catalogLoading else {
+            if force { catalogRefreshQueued = true }
+            return
+        }
+        guard force || Date().timeIntervalSince(lastCatalogRefresh) > 30 else { return }
         catalogLoading = true
         catalogGeneration += 1
         let generation = catalogGeneration
         let identifier = environment.ownBundleIdentifier
+        let includesLaunchpad = configuration.apps.source.includesLaunchpad
         let load = environment.loadCatalog
         Task { [weak self] in
-            let snapshot = await Task.detached(priority: .utility) { load(identifier) }.value
-            self?.finishCatalog(snapshot, generation: generation)
+            let snapshot = await Task.detached(priority: .utility) { load(identifier, includesLaunchpad) }.value
+            self?.finishCatalog(snapshot, generation: generation, includesLaunchpad: includesLaunchpad)
         }
         let timeout = environment.catalogTimeout
         Task { [weak self] in
@@ -181,18 +213,24 @@ final class ApplicationStore: ObservableObject {
         }
     }
 
-    private func finishCatalog(_ snapshot: AppCatalogSnapshot, generation: Int) {
+    private func finishCatalog(_ snapshot: AppCatalogSnapshot, generation: Int, includesLaunchpad: Bool) {
         // A newer scan supersedes this one. A scan that only timed out is still the newest result.
         guard generation == catalogGeneration else { return }
         // A temporary scan failure must not erase an already usable catalog.
         if (!snapshot.items.isEmpty || catalogItems.isEmpty), snapshot.items != catalogItems {
             catalogItems = snapshot.items
             missingItems.removeAll()
-            preparePaletteIcons()
         }
         if catalogSource != snapshot.source { catalogSource = snapshot.source }
         lastCatalogRefresh = Date()
         if catalogLoading { catalogLoading = false }
+        let currentSource = includesLaunchpad == configuration.apps.source.includesLaunchpad
+        if pendingAppsResync && currentSource { completeAppsResync(snapshot.items) }
+        recomputeApps()
+        if catalogRefreshQueued || !currentSource {
+            catalogRefreshQueued = false
+            refreshCatalog(force: true)
+        }
     }
 
     private func abandonCatalog(generation: Int) {
@@ -200,6 +238,28 @@ final class ApplicationStore: ObservableObject {
         catalogLoading = false
         lastCatalogRefresh = Date()
         catalogSource = "应用目录读取超时，暂用上次结果"
+        if pendingAppsResync {
+            pendingAppsResync = false
+            message = "应用目录读取超时，APP 列表未改动。"
+        }
+    }
+
+    private func recomputeDock() {
+        let next = TabItemList(visible: configuration.dockVisibleItems, all: configuration.dockAllItems)
+        guard next != dockList else { return }
+        dockList = next
+        missingItems.removeAll()
+        preparePaletteIcons()
+    }
+
+    private func recomputeApps() {
+        let apps = configuration.apps
+        let next = TabItemList(visible: apps.visibleItems(catalog: catalogItems), all: apps.allItems(catalog: catalogItems),
+                            new: apps.newItems(catalog: catalogItems))
+        guard next != appsList else { return }
+        appsList = next
+        missingItems.removeAll()
+        preparePaletteIcons()
     }
 
     func setDockFixedRows(_ value: Int) { set(\.dockFixedRows, PaletteLayout.clampedRowCount(value)) }
@@ -233,10 +293,10 @@ final class ApplicationStore: ObservableObject {
     func setPanelPosition(_ value: PalettePosition) { set(\.placement.position, value) }
 
     func moveModule(_ id: String, offset: Int) {
-        let visible = configuration.modules.map(\.id)
-        guard let index = visible.firstIndex(of: id), visible.indices.contains(index + offset) else { return }
-        var order = PaletteModules.normalizedOrder(configuration.moduleOrder)
-        guard let source = order.firstIndex(of: id), let target = order.firstIndex(of: visible[index + offset]) else { return }
+        let listed = configuration.allModules.map(\.id)
+        guard let index = listed.firstIndex(of: id), listed.indices.contains(index + offset) else { return }
+        var order = PaletteModules.normalizedOrder(configuration.moduleOrder + configuration.customModules.map(\.id))
+        guard let source = order.firstIndex(of: id), let target = order.firstIndex(of: listed[index + offset]) else { return }
         order.swapAt(source, target)
         set(\.moduleOrder, order)
     }
@@ -279,26 +339,42 @@ final class ApplicationStore: ObservableObject {
         }
     }
 
+    /// Following replaces the list with the Dock's (the old one is kept for restore); leaving keeps what the tab held.
     func setFollowsDock(_ enabled: Bool) {
-        if enabled {
-            do { try applyDock() }
-            catch { message = "\(error.localizedDescription)未启用跟随 Dock。"; return }
-            dockFailure = nil
-            nextDockAttempt = .distantPast
+        guard enabled else {
+            update { $0.stopFollowingDock() }
+            return
         }
-        set(\.followsDock, enabled)
+        do { try applyDock() }
+        catch { message = "\(error.localizedDescription)未启用跟随 Dock。"; return }
+        dockFailure = nil
+        nextDockAttempt = .distantPast
+        set(\.followsDock, true)
     }
+
+    /// Reads the Dock now instead of waiting for the next check, skipping any retry delay.
+    func syncDockNow() {
+        nextDockAttempt = .distantPast
+        dockFailure = nil
+        refreshDockIfNeeded()
+    }
+
+    func setDockItemHidden(_ item: LauncherItem, hidden: Bool) { update { $0.setDockItem(item.id, hidden: hidden) } }
+    func isDockItemHidden(_ item: LauncherItem) -> Bool { configuration.isDockItemHidden(item) }
+    func canRemoveDockItem(_ item: LauncherItem) -> Bool { configuration.canRemoveDockItem(item) }
 
     var previousItems: [LauncherItem]? { configuration.previousItems }
 
     /// Swaps back to the list from before the last Dock import. Following stops, or the next sync would undo it.
     func restorePreviousItems() {
         guard let previous = configuration.previousItems, !previous.isEmpty else { return }
-        configuration.previousItems = configuration.items
-        configuration.items = previous
-        configuration.followsDock = false
+        update {
+            $0.previousItems = $0.items
+            $0.items = previous
+            $0.dockAdded = []
+            $0.followsDock = false
+        }
         icons.removeAll()
-        persist()
         message = "已恢复导入前的 \(previous.count) 个应用，并关闭跟随 Dock。"
     }
 
@@ -354,7 +430,30 @@ final class ApplicationStore: ObservableObject {
     func resetTabAppearance(_ moduleID: String) { set(\.tabAppearances[moduleID], nil) }
 
     func chooseApplications() {
-        guard !configuration.followsDock else { return }
+        let urls = openApplicationPanel()
+        if !urls.isEmpty { addApplications(urls) }
+    }
+
+    /// While following, added apps stay after the Dock's pinned apps; otherwise they go to the end of the list.
+    func addApplications(_ urls: [URL]) {
+        var count = 0
+        update { count = $0.addDockItems(launcherItems(from: urls)) }
+        message = "已添加 \(count) 个应用。"
+    }
+
+    /// Lets the user pick app bundles from Finder; DockPalette itself is never offered back.
+    func pickApplications() -> [LauncherItem] { launcherItems(from: openApplicationPanel()) }
+
+    func launcherItems(from urls: [URL]) -> [LauncherItem] {
+        urls.compactMap { url -> LauncherItem? in
+            guard url.isFileURL, url.pathExtension.lowercased() == "app", let bundle = Bundle(url: url),
+                  !AppBundleInfo.isSameApp(bundle.bundleIdentifier, as: environment.ownBundleIdentifier) else { return nil }
+            return LauncherItem(name: AppBundleInfo.displayName(of: bundle, at: url), path: url.path,
+                                bundleIdentifier: bundle.bundleIdentifier)
+        }
+    }
+
+    private func openApplicationPanel() -> [URL] {
         let picker = NSOpenPanel()
         picker.title = "添加应用"
         picker.prompt = "添加"
@@ -363,26 +462,102 @@ final class ApplicationStore: ObservableObject {
         picker.canChooseDirectories = false
         picker.allowsMultipleSelection = true
         picker.directoryURL = URL(fileURLWithPath: "/Applications")
-        if picker.runModal() == .OK { addApplications(picker.urls) }
+        return picker.runModal() == .OK ? picker.urls : []
     }
 
-    func addApplications(_ urls: [URL]) {
-        guard !configuration.followsDock else { return }
-        let additions = urls.compactMap { url -> LauncherItem? in
-            guard url.isFileURL, url.pathExtension.lowercased() == "app", let bundle = Bundle(url: url),
-                  !AppBundleInfo.isSameApp(bundle.bundleIdentifier, as: environment.ownBundleIdentifier) else { return nil }
-            return LauncherItem(name: AppBundleInfo.displayName(of: bundle, at: url), path: url.path,
-                                bundleIdentifier: bundle.bundleIdentifier)
+    // MARK: APP tab
+
+    /// Switching to an independent list starts from what the tab shows; a new source triggers a fresh scan.
+    func selectAppsSync(mode: PaletteAppsConfiguration.Mode, source: PaletteAppsConfiguration.Source) {
+        let sourceChanged = source != configuration.apps.source
+        update { $0.apps.select(mode: mode, source: source, catalog: catalogItems) }
+        if sourceChanged { refreshCatalog(force: true) }
+    }
+
+    /// Scans again with the chosen source and replaces the independent list only with that complete result.
+    func resyncApps(source: PaletteAppsConfiguration.Source) {
+        guard configuration.apps.mode == .independent else { return }
+        set(\.apps.source, source)
+        pendingAppsResync = true
+        refreshCatalog(force: true)
+    }
+
+    private func completeAppsResync(_ catalog: [LauncherItem]) {
+        pendingAppsResync = false
+        guard !catalog.isEmpty else {
+            message = "应用目录没有读到任何应用，APP 列表未改动。"
+            return
         }
-        let previous = items.count
-        set(\.items, LauncherItem.unique(items + additions))
-        message = "已添加 \(items.count - previous) 个应用。"
+        update { $0.apps.resync(catalog: catalog) }
+        message = "已重新同步 APP 列表，共 \(configuration.apps.items.count) 个应用；原来的列表可以恢复。"
     }
 
-    func remove(_ id: String) {
-        guard !configuration.followsDock else { return }
-        set(\.items, items.filter { $0.id != id })
+    func setAppHidden(_ item: LauncherItem, hidden: Bool) { update { $0.apps.setHidden(item.id, hidden) } }
+    func isAppHidden(_ item: LauncherItem) -> Bool { configuration.apps.isHidden(item) }
+    func canRemoveApp(_ item: LauncherItem) -> Bool { configuration.apps.canRemove(item, catalog: catalogItems) }
+    func removeApp(_ id: String) { update { $0.apps.remove(id, catalog: catalogItems) } }
+    func moveApp(_ id: String, to targetID: String) { update { $0.apps.move(id, to: targetID) } }
+    func moveApp(_ id: String, offset: Int) { update { $0.apps.move(id, offset: offset) } }
+
+    func chooseAppsApplications() {
+        let picked = pickApplications()
+        guard !picked.isEmpty else { return }
+        addAppsApplications(picked)
     }
+
+    func addAppsApplications(_ picked: [LauncherItem]) {
+        var count = 0
+        update { count = $0.apps.add(picked, catalog: catalogItems) }
+        message = "已在 APP 中添加 \(count) 个应用。"
+    }
+
+    func acceptNewApps() { update { $0.apps.acceptNew(catalog: catalogItems) } }
+    func ignoreNewApps() { update { $0.apps.ignoreNew(catalog: catalogItems) } }
+
+    func restorePreviousApps() {
+        let count = configuration.apps.previousItems?.count ?? 0
+        guard count > 0 else { return }
+        update { $0.apps.restorePrevious(catalog: catalogItems) }
+        message = "已恢复之前的 \(count) 个应用，APP 改为独立维护。"
+    }
+
+    // MARK: Tabs
+
+    func setModule(_ id: String, visible: Bool) {
+        var applied = false
+        update { applied = $0.setModule(id, visible: visible) }
+        guard !applied else { return }
+        message = visible ? "最多同时显示 \(PaletteModules.maxVisible) 个标签，请先隐藏一个。" : "至少要保留一个显示的标签。"
+    }
+
+    @discardableResult
+    func addCustomModule(title: String, items: [LauncherItem]) -> Bool {
+        var id: String?
+        update { id = $0.addCustomModule(title: title, items: items) }
+        guard let id else {
+            message = Self.customTitleRule
+            return false
+        }
+        if configuration.hiddenModules.contains(id) {
+            message = "已有 \(PaletteModules.maxVisible) 个标签在显示，新标签先隐藏；在“标签”页打开显示即可。"
+        }
+        return true
+    }
+
+    @discardableResult
+    func updateCustomModule(_ id: String, title: String, items: [LauncherItem]) -> Bool {
+        guard PaletteCustomModule.normalizedTitle(title) != nil else {
+            message = Self.customTitleRule
+            return false
+        }
+        update { $0.updateCustomModule(id, title: title, items: items) }
+        return configuration.customModules.contains { $0.id == id }
+    }
+
+    func removeCustomModule(_ id: String) { update { $0.removeCustomModule(id) } }
+
+    /// While following, only hand-added apps can be removed; hide pinned ones instead.
+    func remove(_ id: String) { update { $0.removeDockItem(id) } }
 
     func move(_ id: String, to targetID: String) {
         guard !configuration.followsDock, id != targetID,
@@ -418,7 +593,7 @@ final class ApplicationStore: ObservableObject {
     /// An app updated in place usually relaunches. Refresh its icons only if its bundle actually changed.
     private func applicationLaunched(at url: URL, bundleIdentifier: String?) {
         let path = url.standardizedFileURL.path
-        let matches = LauncherItem.unique(items + runningItems + catalogItems).filter {
+        let matches = LauncherItem.unique(dockList.all + runningItems + appsList.all + customItems).filter {
             $0.path == path || ($0.bundleIdentifier != nil && $0.bundleIdentifier == bundleIdentifier)
         }
         for item in matches where paletteIcons.reloadIfSourceChanged(item) {
@@ -465,10 +640,19 @@ final class ApplicationStore: ObservableObject {
             return LauncherItem(name: app.localizedName ?? url.deletingPathExtension().lastPathComponent,
                                 path: url.path, bundleIdentifier: app.bundleIdentifier)
         }
-        let snapshot = RunningAppList.ordered(candidates, preferred: items, previous: runningItems)
+        let snapshot = RunningAppList.ordered(candidates, preferred: dockList.all, previous: runningItems)
         guard snapshot != runningItems else { return }
         runningItems = snapshot
         preparePaletteIcons()
+    }
+
+    /// Applies several changes as one edit; nothing is written when they leave the configuration as it was.
+    private func update(_ change: (inout PaletteConfiguration) -> Void) {
+        var next = configuration
+        change(&next)
+        guard next != configuration else { return }
+        configuration = next
+        persist()
     }
 
     /// Writes only when the value changes, so redraw-driven bindings and repeated clicks stay free.
@@ -500,7 +684,9 @@ final class ApplicationStore: ObservableObject {
         catch { message = "配置未能保存：\(error.localizedDescription)" }
     }
 
+    private var customItems: [LauncherItem] { configuration.customModules.flatMap(\.items) }
+
     private func preparePaletteIcons() {
-        paletteIcons.prepareCatalog(items + runningItems + catalogItems, size: CGFloat(configuration.iconSize))
+        paletteIcons.prepareCatalog(dockList.all + runningItems + appsList.all + customItems, size: CGFloat(configuration.iconSize))
     }
 }

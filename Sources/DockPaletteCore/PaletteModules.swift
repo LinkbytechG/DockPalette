@@ -7,12 +7,60 @@ public struct PaletteModule: Identifiable, Equatable, Sendable {
     public let summary: String
     public let searchPlaceholder: String
     public let content: Content
+    public var isBuiltIn: Bool { PaletteModules.defaultOrder.contains(id) }
+
+    public init(id: String, title: String, summary: String, searchPlaceholder: String, content: Content) {
+        self.id = id; self.title = title; self.summary = summary
+        self.searchPlaceholder = searchPlaceholder; self.content = content
+    }
+}
+
+/// A tab the user added: a named group of apps with its own order. It never borrows the Dock or APP lists.
+public struct PaletteCustomModule: Codable, Equatable, Identifiable, Sendable {
+    public static let idPrefix = "custom-"
+    /// The rail shows titles rotated in a narrow column: four CJK characters or eight letters.
+    public static let maxTitleWidth = 8
+    public let id: String
+    public var title: String
+    public var items: [LauncherItem]
+
+    public init(id: String = Self.idPrefix + UUID().uuidString.lowercased(), title: String, items: [LauncherItem] = []) {
+        self.id = id; self.title = title; self.items = items
+    }
+
+    public var module: PaletteModule {
+        PaletteModule(id: id, title: title, summary: "自定义应用组 · \(items.count) 个应用",
+                      searchPlaceholder: "搜索“\(title)”中的应用…", content: .applicationGrid)
+    }
+
+    /// A CJK, full-width or emoji character counts as two.
+    public static func titleWidth(_ title: String) -> Int {
+        title.reduce(0) { width, character in
+            let wide = character.unicodeScalars.contains { scalar in
+                switch scalar.value {
+                case 0x1100...0x115F, 0x2E80...0xA4CF, 0xAC00...0xD7A3, 0xF900...0xFAFF, 0xFE30...0xFE4F,
+                     0xFF00...0xFF60, 0xFFE0...0xFFE6, 0x1F300...0x1FAFF, 0x20000...0x3FFFD: return true
+                default: return false
+                }
+            }
+            return width + (wide ? 2 : 1)
+        }
+    }
+
+    /// The trimmed title, or nil when it is empty or too wide for the rail.
+    public static func normalizedTitle(_ title: String) -> String? {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, titleWidth(trimmed) <= maxTitleWidth else { return nil }
+        return trimmed
+    }
 }
 
 public enum PaletteModules {
     public static let dock = "dock"
     public static let apps = "apps"
     public static let running = "running"
+    /// The rail stays readable with this many tabs on a default-height panel.
+    public static let maxVisible = 6
     public static let registered: [PaletteModule] = [
         PaletteModule(id: dock, title: "DOCK", summary: "固定应用 + 运行中", searchPlaceholder: "搜索固定与运行中的应用…", content: .applicationGrid),
         PaletteModule(id: apps, title: "APP", summary: "Launchpad / 全部应用", searchPlaceholder: "搜索全部应用…", content: .applicationGrid)
@@ -21,10 +69,11 @@ public enum PaletteModules {
 
     // Application search has its own source list; future notes/dictionary modules
     // must supply their own result types instead of being treated as app icons.
-    public static var applicationSearchSources: [String] {
+    // Hidden tabs are included: hiding a tab only removes it from the rail.
+    public static func applicationSearchSources(custom: [String] = []) -> [String] {
         registered.filter { $0.content == .applicationGrid }.flatMap {
             $0.id == dock ? [dock, running] : [$0.id]
-        }
+        } + custom
     }
 
     // Keep unknown IDs in storage so a temporarily unavailable module does not lose its position.
@@ -32,8 +81,10 @@ public enum PaletteModules {
         var seen = Set<String>()
         return (order + defaultOrder).map { $0 == running ? dock : $0 }.filter { !$0.isEmpty && seen.insert($0).inserted }
     }
-    public static func ordered(_ order: [String]) -> [PaletteModule] {
-        normalizedOrder(order).compactMap { id in registered.first { $0.id == id } }
+    /// Every tab in order, built-in and custom. A custom tab missing from the order goes last.
+    public static func ordered(_ order: [String], custom: [PaletteCustomModule] = []) -> [PaletteModule] {
+        let available = registered + custom.map(\.module)
+        return normalizedOrder(order + custom.map(\.id)).compactMap { id in available.first { $0.id == id } }
     }
 
     public static func tabHeight(availableHeight: Double, count: Int) -> Double {

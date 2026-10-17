@@ -75,7 +75,7 @@ struct ThemeSettings: View {
                 }
                 Spacer(minLength: 8)
                 VStack(spacing: 4) {
-                    if let item = store.items.first {
+                    if let item = store.dockList.visible.first {
                         Image(nsImage: store.icon(for: item)).resizable().frame(width: 30, height: 30)
                     } else {
                         Image(systemName: "app.fill").font(.system(size: 30)).foregroundStyle(.teal)

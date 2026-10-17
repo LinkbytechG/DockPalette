@@ -8,7 +8,7 @@ struct PaletteView: View {
     let openSettings: () -> Void
     private var theme: PaletteTheme { store.configuration.theme }
     private var results: [LauncherItem] { interaction.filteredItems }
-    private var module: PaletteModule { store.configuration.modules.first { $0.id == interaction.moduleID } ?? PaletteModules.registered[0] }
+    private var module: PaletteModule { store.configuration.allModules.first { $0.id == interaction.moduleID } ?? PaletteModules.registered[0] }
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {

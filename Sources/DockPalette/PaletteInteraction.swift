@@ -28,6 +28,9 @@ final class PaletteInteraction: ObservableObject {
     var requestModule: ((String) -> Void)?
     var requestSearchFocus: (() -> Void)?
     private var indexes: [String: AppSearchIndex] = [:]
+    /// What a global search reads per source: hidden APP entries stay findable there.
+    private var globalIndexes: [String: AppSearchIndex] = [:]
+    private var customModuleIDs: [String] = []
     private var globalRunningIndex = AppSearchIndex([])
     private var sharedIndexes: SearchIndexCache?
     private var subscriptions = Set<AnyCancellable>()
@@ -58,11 +61,14 @@ final class PaletteInteraction: ObservableObject {
         refreshModule = { [weak store] id in
             if id == PaletteModules.dock { store?.refreshRunningApps() }
         }
-        store.$configuration.map(\.items).removeDuplicates().sink { [weak self] items in
-            self?.replaceIndex(items, moduleID: PaletteModules.dock)
+        store.$dockList.removeDuplicates().sink { [weak self] list in
+            self?.replaceIndex(list.visible, moduleID: PaletteModules.dock, global: list.all)
         }.store(in: &subscriptions)
-        store.$catalogItems.removeDuplicates().sink { [weak self] items in
-            self?.replaceIndex(items, moduleID: PaletteModules.apps)
+        store.$appsList.removeDuplicates().sink { [weak self] list in
+            self?.replaceIndex(list.visible, moduleID: PaletteModules.apps, global: list.all)
+        }.store(in: &subscriptions)
+        store.$configuration.map(\.customModules).removeDuplicates().sink { [weak self] modules in
+            self?.replaceCustomModules(modules)
         }.store(in: &subscriptions)
         store.$runningItems.removeDuplicates().sink { [weak self] items in
             self?.replaceIndex(items, moduleID: PaletteModules.running)
@@ -76,17 +82,36 @@ final class PaletteInteraction: ObservableObject {
         sharedIndexes?.index(for: items) ?? AppSearchIndex(items)
     }
 
-    func replaceIndex(_ items: [LauncherItem], moduleID: String) {
+    /// `global` is what a global search may find for this source when it differs from the tab, e.g. hidden apps.
+    func replaceIndex(_ items: [LauncherItem], moduleID: String, global: [LauncherItem]? = nil) {
         if moduleID == PaletteModules.dock { fixedItems = items }
         if moduleID == PaletteModules.running {
             allRunningItems = items
             globalRunningIndex = index(items)
         }
-        if moduleID != PaletteModules.running { indexes[moduleID] = index(items) }
+        if moduleID != PaletteModules.running {
+            indexes[moduleID] = index(items)
+            globalIndexes[moduleID] = global.map(index) ?? indexes[moduleID]
+        }
         if moduleID == PaletteModules.dock || moduleID == PaletteModules.running {
             indexes[PaletteModules.running] = index(RunningAppList.excludingFixed(allRunningItems, fixed: fixedItems))
         }
         if isGlobalSearching || moduleID == self.moduleID || (isSplit && moduleID == PaletteModules.running) { refreshResults() }
+    }
+
+    /// Custom tabs search like any other source, hidden ones included in a global search.
+    func replaceCustomModules(_ modules: [PaletteCustomModule]) {
+        let ids = modules.map(\.id), previous = customModuleIDs
+        for stale in previous where !ids.contains(stale) {
+            indexes[stale] = nil
+            globalIndexes[stale] = nil
+        }
+        customModuleIDs = ids
+        for module in modules {
+            indexes[module.id] = index(module.items)
+            globalIndexes[module.id] = indexes[module.id]
+        }
+        if isGlobalSearching || ids.contains(moduleID) || previous.contains(moduleID) { refreshResults() }
     }
 
     private func refreshResults() {
@@ -94,8 +119,8 @@ final class PaletteInteraction: ObservableObject {
         if isGlobalSearching {
             // Filter cached indexes before deduplication so names from either source
             // can match. This only runs for query/catalog changes, never drag frames.
-            items = LauncherItem.unique(PaletteModules.applicationSearchSources.flatMap {
-                $0 == PaletteModules.running ? globalRunningIndex.filter(query: query) : indexes[$0]?.filter(query: query) ?? []
+            items = LauncherItem.unique(PaletteModules.applicationSearchSources(custom: customModuleIDs).flatMap {
+                $0 == PaletteModules.running ? globalRunningIndex.filter(query: query) : globalIndexes[$0]?.filter(query: query) ?? []
             })
         } else {
             items = indexes[moduleID]?.filter(query: query) ?? []

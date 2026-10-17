@@ -7,10 +7,13 @@ struct AppCatalogSnapshot: Sendable {
 }
 
 enum AppBundleInfo {
+    /// Names follow the user's language because Info.plist allows mixed localizations; without it,
+    /// system apps would be named in English (Mail rather than 邮件).
     static func displayName(of bundle: Bundle, at url: URL) -> String {
-        bundle.localizedInfoDictionary?["CFBundleDisplayName"] as? String
-            ?? bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
-            ?? FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        if let name = bundle.localizedInfoDictionary?["CFBundleDisplayName"] as? String
+            ?? bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String { return name }
+        let shown = FileManager.default.displayName(atPath: url.path)
+        return shown.lowercased().hasSuffix(".app") ? String(shown.dropLast(4)) : shown
     }
 
     /// An unbundled development build has no identifier; it must not match every app that also lacks one.
@@ -29,7 +32,8 @@ extension LauncherItem {
 }
 
 enum AppCatalog {
-    static func load(excluding identifier: String?) -> AppCatalogSnapshot {
+    /// `includesLaunchpad: false` skips Launchpad's database (frozen since macOS 26) and lists the app folders by name.
+    static func load(excluding identifier: String?, includesLaunchpad: Bool = true) -> AppCatalogSnapshot {
         let manager = FileManager.default
         let roots = [URL(fileURLWithPath: "/Applications"), manager.homeDirectoryForCurrentUser.appendingPathComponent("Applications"),
                      URL(fileURLWithPath: "/System/Applications"), URL(fileURLWithPath: "/System/Library/CoreServices/Applications")]
@@ -47,7 +51,7 @@ enum AppCatalog {
         })
         let indexed = Dictionary(installed.compactMap { item in item.bundleIdentifier.map { ($0, item) } }, uniquingKeysWith: { a, _ in a })
         var launchpad: [LauncherItem] = []
-        for database in databaseCandidates() {
+        for database in includesLaunchpad ? databaseCandidates() : [] {
             guard let records = try? LaunchpadReader.read(database), !records.isEmpty else { continue }
             for record in records {
                 if var known = indexed[record.bundleIdentifier] {

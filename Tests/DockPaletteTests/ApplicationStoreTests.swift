@@ -36,7 +36,7 @@ final class ApplicationStoreTests: XCTestCase {
         ApplicationStore(environment: StoreEnvironment(
             dataDirectory: directory,
             readDock: { try dock.result.get() },
-            loadCatalog: { _ in AppCatalogSnapshot(items: [], source: "测试") },
+            loadCatalog: { _, _ in AppCatalogSnapshot(items: [], source: "测试") },
             ownBundleIdentifier: own,
             monitorsSystem: false,
             saveDelay: 60,
@@ -195,6 +195,41 @@ final class ApplicationStoreTests: XCTestCase {
         XCTAssertEqual(resolve("/tmp/a/../b"), "/tmp/b")
         XCTAssertNil(StoreEnvironment.isolatedDataPath(["DOCKPALETTE_DATA_DIR": " "]))
         XCTAssertEqual(StoreEnvironment.isolatedDataPath(["DOCKPALETTE_DATA_DIR": "/x"]), "/x")
+    }
+
+    @MainActor func testFollowingTheDockCanHideAndAddAndLeavingKeepsEverything() throws {
+        var config = PaletteConfiguration()
+        config.items = [Self.a]
+        try save(config)
+        let dock = Dock()
+        dock.result = .success([Self.a, Self.b])
+        let store = makeStore(dock)
+        store.setFollowsDock(true)
+        XCTAssertEqual(store.dockList.visible, [Self.finder, Self.a, Self.b])
+        store.setDockItemHidden(Self.a, hidden: true)
+        XCTAssertEqual(store.dockList.visible, [Self.finder, Self.b])
+        XCTAssertEqual(store.items(for: PaletteModules.dock), [Self.finder, Self.b])
+        XCTAssertEqual(store.dockList.all, [Self.finder, Self.a, Self.b], "Hidden apps stay findable by a global search")
+
+        store.addApplications([URL(fileURLWithPath: "/System/Applications/Calculator.app")])
+        let added = try XCTUnwrap(store.configuration.dockAdded.first, "Following no longer blocks adding apps")
+        XCTAssertEqual(store.dockList.visible, [Self.finder, Self.b, added])
+        XCTAssertTrue(store.canRemoveDockItem(added))
+        XCTAssertFalse(store.canRemoveDockItem(Self.b))
+        store.remove(Self.b.id)
+        XCTAssertEqual(store.dockList.visible, [Self.finder, Self.b, added], "A pinned app is hidden, not removed")
+
+        dock.result = .success([Self.b, Self.c])
+        store.syncDockNow()
+        XCTAssertEqual(store.dockList.visible, [Self.finder, Self.b, Self.c, added], "A sync keeps hand-added apps after the Dock's")
+        store.setFollowsDock(false)
+        XCTAssertFalse(store.configuration.followsDock)
+        XCTAssertEqual(store.items, [Self.finder, Self.b, Self.c, added])
+        store.move(added.id, to: Self.finder.id)
+        XCTAssertEqual(store.dockList.visible.first, added)
+        store.flushPendingSave()
+        XCTAssertEqual(try saved().dockHidden, [Self.a.id])
+        XCTAssertTrue(try saved().dockAdded.isEmpty)
     }
 
     @MainActor func testSharedSearchIndexesNeverServeAnotherList() {
