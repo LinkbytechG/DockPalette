@@ -1,5 +1,6 @@
 .build/
 build/
+/构建产物
 .DS_Store
 .swiftpm/
 *.xcuserstate

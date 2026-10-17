@@ -51,6 +51,8 @@ open ~/Library/Caches/DockPalette/DockPalette.app
 
 构建产物默认放在 `~/Library/Caches/DockPalette`（编译中间文件在其中的 `swift/`），不放在项目目录里。项目位于同步盘（例如 `~/Library/CloudStorage` 下的群晖 Synology Drive）时，系统会给盘内每个文件加上 Finder 与 File Provider 扩展属性，`codesign` 会因此拒绝签名，在同步客户端里排除 `build/` 也无效。需要放到别处时设置 `DOCKPALETTE_BUILD_DIR`（相对路径按项目目录解析），但不要指向同步盘。签名前脚本还会清除 `.app` 上的扩展属性。
 
+每次打包后，项目目录里会刷新一个名为“构建产物”的访达替身，双击就能打开构建目录，把 `DockPalette.app` 拖到“应用程序”即可安装。替身只是一个很小的文件，不会让同步盘去同步构建目录；它已被 git 忽略。缓存被清理后，下次打包会重新生成替身。
+
 ad-hoc 签名每次构建都会变化，macOS 会因此忘记之前授予的辅助功能权限（鼠标点击与侧键呼出需要）。如果本机钥匙串里有自签名或 Apple Development 证书，可以用它签名，重新构建后授权仍然有效：
 
 ```sh

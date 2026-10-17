@@ -30,4 +30,9 @@ xattr -cr "$bundle_dir"
 sign_identity="${SIGN_IDENTITY:--}"
 codesign --force --sign "$sign_identity" --identifier local.jacky.DockPalette "$bundle_dir"
 codesign --verify --strict "$bundle_dir"
+# Refresh a Finder alias in the project so the output folder is one double-click away, even after the cache is cleared.
+if [[ "$build_root" != "$project_dir" && "$build_root" != "$project_dir"/* ]]; then
+    swift scripts/MakeAlias.swift "$build_root" "$project_dir/构建产物" \
+        || echo "Warning: could not create the 构建产物 alias in $project_dir" >&2
+fi
 echo "Built: $bundle_dir"
