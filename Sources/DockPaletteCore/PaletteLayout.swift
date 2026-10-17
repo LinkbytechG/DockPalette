@@ -12,7 +12,6 @@ public enum PaletteLayout {
     public static let iconSizeRange = 16...128
     public static let defaultIconSpacing = 8
     public static let iconSpacingRange = 0...80
-    public static let chromeHeight: CGFloat = 118
 
     public struct GridMetrics: Hashable, Sendable {
         public let columns: Int
@@ -108,24 +107,6 @@ public enum PaletteLayout {
 
     public static func clampedIconSpacing(_ value: Int) -> Int {
         min(max(value, iconSpacingRange.lowerBound), iconSpacingRange.upperBound)
-    }
-
-    public static func frame(itemCount: Int, pointer: CGPoint, visibleFrame: CGRect,
-                             columns: Int = defaultColumns, iconSize: Int = defaultIconSize,
-                             iconSpacing: Int = defaultIconSpacing, showsAppNames: Bool = true) -> CGRect {
-        let metrics = metrics(columns: columns, iconSize: iconSize, iconSpacing: iconSpacing, showsAppNames: showsAppNames)
-        let safe = visibleFrame.insetBy(dx: min(16, visibleFrame.width / 10),
-                                        dy: min(16, visibleFrame.height / 10))
-        // Leave room for a vertical scroller without shrinking the fixed-width icon cells.
-        let width = min(max(400, metrics.contentWidth + 16), safe.width)
-        let horizontalScroller: CGFloat = metrics.contentWidth > width - 16 ? 16 : 0
-        let idealHeight = chromeHeight + metrics.contentHeight(itemCount: itemCount) + horizontalScroller
-        let height = min(idealHeight, safe.height)
-        // Start the pointer over the header, avoiding an accidental gesture selection.
-        let desired = CGPoint(x: pointer.x - width / 2, y: pointer.y + 26 - height)
-        return CGRect(x: min(max(desired.x, safe.minX), safe.maxX - width),
-                      y: min(max(desired.y, safe.minY), safe.maxY - height),
-                      width: width, height: height)
     }
 
     public static func nextIndex(current: Int?, count: Int, horizontal: Int = 0, vertical: Int = 0,

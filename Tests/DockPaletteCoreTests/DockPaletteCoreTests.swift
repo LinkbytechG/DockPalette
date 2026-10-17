@@ -47,6 +47,14 @@ final class DockImporterTests: XCTestCase {
         XCTAssertEqual(result.first?.name, "Moved App")
     }
 
+    func testPreferencesValueParsesLikeThePlistFile() throws {
+        let tiles = [tile("file:///Applications/One.app/", name: "One", bundle: "com.test.one"), ["tile-type": "spacer-tile"]]
+        XCTAssertEqual(try DockImporter.parse(persistentApps: tiles), try DockImporter.parse(data(tiles)))
+        XCTAssertEqual(try DockImporter.parse(persistentApps: [] as [[String: Any]]), [])
+        XCTAssertThrowsError(try DockImporter.parse(persistentApps: nil))
+        XCTAssertThrowsError(try DockImporter.parse(persistentApps: "not tiles"))
+    }
+
     func testEmptyValidDockIsDistinctFromCorruptPreferences() throws {
         XCTAssertEqual(try DockImporter.parse(data([])), [])
         XCTAssertThrowsError(try DockImporter.parse(Data("not a plist".utf8)))
@@ -55,59 +63,8 @@ final class DockImporterTests: XCTestCase {
     }
 }
 
+/// Panel frames are covered by the paged-presentation tests; these cover navigation and cell metrics.
 final class PaletteLayoutTests: XCTestCase {
-    func testAllCornersStayWithinSelectedDisplayIncludingNegativeCoordinates() {
-        let screens = [CGRect(x: 0, y: 0, width: 1440, height: 875),
-                       CGRect(x: -1920, y: 80, width: 1920, height: 1040),
-                       CGRect(x: 200, y: -900, width: 1280, height: 850)]
-        for screen in screens {
-            for point in [CGPoint(x: screen.minX, y: screen.minY), CGPoint(x: screen.maxX, y: screen.maxY),
-                          CGPoint(x: screen.midX, y: screen.midY), CGPoint(x: screen.maxX, y: screen.minY)] {
-                for count in [0, 1, 20, 30, 39, 100] {
-                    let frame = PaletteLayout.frame(itemCount: count, pointer: point, visibleFrame: screen)
-                    XCTAssertTrue(screen.contains(frame), "\(count) apps at \(point): \(frame) outside \(screen)")
-                    XCTAssertEqual(frame.width, 480)
-                }
-            }
-        }
-    }
-
-    func testAddingItemsDoesNotChangeColumnCountOrPanelWidth() {
-        let screen = CGRect(x: 0, y: 0, width: 2000, height: 2000)
-        let twenty = PaletteLayout.frame(itemCount: 20, pointer: .zero, visibleFrame: screen)
-        let thirty = PaletteLayout.frame(itemCount: 30, pointer: .zero, visibleFrame: screen)
-        XCTAssertEqual(PaletteLayout.defaultColumns, 5)
-        XCTAssertEqual(twenty.width, thirty.width)
-        XCTAssertEqual(thirty.height - twenty.height, 168)
-    }
-
-    func testSmallScreenConstrainsBothDimensions() {
-        let screen = CGRect(x: -400, y: -300, width: 400, height: 300)
-        let frame = PaletteLayout.frame(itemCount: 200, pointer: CGPoint(x: -380, y: -290), visibleFrame: screen)
-        XCTAssertTrue(screen.contains(frame))
-    }
-
-    func testConfigurableColumnsChangeWidthAndRowsForThirtyApps() {
-        let screen = CGRect(x: 0, y: 0, width: 2000, height: 2000)
-        let narrow = PaletteLayout.frame(itemCount: 30, pointer: .zero, visibleFrame: screen, columns: 3)
-        let wide = PaletteLayout.frame(itemCount: 30, pointer: .zero, visibleFrame: screen, columns: 8)
-        XCTAssertLessThan(narrow.width, wide.width)
-        // Thirty apps use ten rows at three columns and four rows at eight columns.
-        XCTAssertEqual(narrow.height - wide.height, 504)
-    }
-
-    func testEveryColumnChoiceFitsSmallAndOffsetDisplays() {
-        for screen in [CGRect(x: -400, y: -300, width: 400, height: 300),
-                       CGRect(x: -1920, y: 80, width: 1920, height: 1040)] {
-            for columns in PaletteLayout.columnRange {
-                for point in [CGPoint(x: screen.minX, y: screen.minY), CGPoint(x: screen.maxX, y: screen.maxY)] {
-                    let frame = PaletteLayout.frame(itemCount: 40, pointer: point, visibleFrame: screen, columns: columns)
-                    XCTAssertTrue(screen.contains(frame), "\(columns) columns: \(frame) outside \(screen)")
-                }
-            }
-        }
-    }
-
     func testVerticalNavigationUsesChosenColumnsAndClampsIncompleteRows() {
         XCTAssertEqual(PaletteLayout.nextIndex(current: 2, count: 30, vertical: 1, columns: 3), 5)
         XCTAssertEqual(PaletteLayout.nextIndex(current: 2, count: 30, vertical: 1, columns: 8), 10)
@@ -118,7 +75,9 @@ final class PaletteLayoutTests: XCTestCase {
     func testInvalidColumnCountsCannotBreakLayoutOrNavigation() {
         let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
         for columns in [Int.min, 0, Int.max] {
-            XCTAssertTrue(screen.contains(PaletteLayout.frame(itemCount: 30, pointer: .zero, visibleFrame: screen, columns: columns)))
+            let page = PaletteLayout.pagedPresentation(pointer: .zero, visibleFrame: screen, columns: columns, rows: 6,
+                                                       iconSize: 46, iconSpacing: 8, showsAppNames: true)
+            XCTAssertTrue(screen.contains(page.frame))
             let next = PaletteLayout.nextIndex(current: 0, count: 30, vertical: 1, columns: columns)
             XCTAssertEqual(next, columns <= 0 ? 1 : 29)
         }
@@ -132,17 +91,6 @@ final class PaletteLayoutTests: XCTestCase {
         XCTAssertEqual(PaletteLayout.nextIndex(current: 22, count: 23, horizontal: 1), 22)
     }
 
-    func testLargerIconsAndSpacingExpandPanelWithoutChangingRows() {
-        let screen = CGRect(x: 0, y: 0, width: 4000, height: 4000)
-        let baseline = PaletteLayout.frame(itemCount: 10, pointer: .zero, visibleFrame: screen)
-        let large = PaletteLayout.frame(itemCount: 10, pointer: .zero, visibleFrame: screen, iconSize: 128)
-        let spaced = PaletteLayout.frame(itemCount: 10, pointer: .zero, visibleFrame: screen, iconSpacing: 28)
-        XCTAssertGreaterThan(large.width, baseline.width)
-        XCTAssertEqual(large.height - baseline.height, 164)
-        XCTAssertEqual(spaced.width - baseline.width, 80)
-        XCTAssertEqual(spaced.height - baseline.height, 20)
-    }
-
     func testHiddenNamesProduceCompactCellsAndPreserveRowCount() {
         let named = PaletteLayout.metrics(columns: 8, iconSize: 32, iconSpacing: 15)
         let hidden = PaletteLayout.metrics(columns: 8, iconSize: 32, iconSpacing: 15, showsAppNames: false)
@@ -152,16 +100,16 @@ final class PaletteLayoutTests: XCTestCase {
         XCTAssertEqual(hidden.rowCount(itemCount: 0), 1)
     }
 
-    func testExtremeAppearanceChoicesFitScreensWhileContentRemainsScrollable() {
+    func testExtremeAppearanceChoicesFitScreensWhileKeepingRequestedMetrics() {
         let screen = CGRect(x: -400, y: -300, width: 400, height: 300)
         for columns in [1, 40] {
             for size in [16, 128] {
                 for spacing in [0, 80] {
                     for names in [false, true] {
-                        let frame = PaletteLayout.frame(itemCount: 100, pointer: CGPoint(x: -390, y: -290),
-                                                        visibleFrame: screen, columns: columns, iconSize: size,
-                                                        iconSpacing: spacing, showsAppNames: names)
-                        XCTAssertTrue(screen.contains(frame))
+                        let page = PaletteLayout.pagedPresentation(pointer: CGPoint(x: -390, y: -290), visibleFrame: screen,
+                                                                   columns: columns, rows: 20, iconSize: size,
+                                                                   iconSpacing: spacing, showsAppNames: names)
+                        XCTAssertTrue(screen.contains(page.frame))
                     }
                 }
             }
@@ -173,20 +121,8 @@ final class PaletteLayoutTests: XCTestCase {
     }
 }
 
+/// Activation timing itself is covered by ActivationTests against the state machine the app runs.
 final class GestureTests: XCTestCase {
-    func testControlOptionRequiresItsExactKeysBeforeMovementCanSummon() {
-        var machine = GestureStateMachine()
-        let chosen = GestureChord.controlOption
-        for wrongKeys: Set<GestureModifier> in [[.command, .option], [.control], [.control, .option, .shift]] {
-            XCTAssertEqual(machine.update(chordPressed: wrongKeys == chosen.modifiers, pointer: .zero), .none)
-            XCTAssertEqual(machine.update(chordPressed: wrongKeys == chosen.modifiers, pointer: CGPoint(x: 20, y: 0)), .none)
-        }
-        let held: Set<GestureModifier> = [.control, .option]
-        XCTAssertEqual(machine.update(chordPressed: held == chosen.modifiers, pointer: .zero), .none)
-        XCTAssertEqual(machine.update(chordPressed: held == chosen.modifiers, pointer: CGPoint(x: 20, y: 0)), .show)
-        XCTAssertEqual(machine.update(chordPressed: false, pointer: CGPoint(x: 20, y: 0)), .finish)
-    }
-
     func testThreeAndFourModifierChoicesRequireAllSelectedKeys() {
         XCTAssertEqual(GestureChord.controlOptionCommand.modifiers, [.control, .option, .command])
         XCTAssertEqual(GestureChord.controlOptionShiftCommand.modifiers, [.control, .option, .shift, .command])
@@ -194,11 +130,7 @@ final class GestureTests: XCTestCase {
     }
 
     func testClickOpeningKeepsPanelAfterReleaseEvenWithHighlightedApp() {
-        var machine = GestureStateMachine()
-        _ = machine.update(chordPressed: true, pointer: .zero)
-        XCTAssertEqual(machine.update(chordPressed: true, pointer: CGPoint(x: 20, y: 0)), .show)
-        XCTAssertEqual(machine.update(chordPressed: false, pointer: CGPoint(x: 20, y: 0)), .finish)
-        // A hovered icon must not become an accidental launch when using the new default.
+        // A hovered icon must not become an accidental launch when using the default.
         XCTAssertEqual(GestureOpeningMode.click.actionOnRelease(hasSelection: true), .keepOpen)
         XCTAssertEqual(GestureOpeningMode.click.actionOnRelease(hasSelection: false), .keepOpen)
     }
@@ -206,33 +138,6 @@ final class GestureTests: XCTestCase {
     func testReleaseOpeningStillLaunchesSelectionOrClosesEmptyPanel() {
         XCTAssertEqual(GestureOpeningMode.release.actionOnRelease(hasSelection: true), .openSelection)
         XCTAssertEqual(GestureOpeningMode.release.actionOnRelease(hasSelection: false), .dismiss)
-    }
-
-    func testHoldingKeysAloneNeverOpensOrLaunches() {
-        var machine = GestureStateMachine()
-        XCTAssertEqual(machine.update(chordPressed: true, pointer: .zero), .none)
-        XCTAssertEqual(machine.update(chordPressed: true, pointer: CGPoint(x: 3, y: 4)), .none)
-        XCTAssertEqual(machine.update(chordPressed: false, pointer: .zero), .none)
-    }
-
-    func testMovementShowsOnceAndReleaseFinishesOnce() {
-        var machine = GestureStateMachine()
-        XCTAssertEqual(machine.update(chordPressed: true, pointer: .zero), .none)
-        XCTAssertEqual(machine.update(chordPressed: true, pointer: CGPoint(x: 20, y: 0)), .show)
-        XCTAssertEqual(machine.update(chordPressed: true, pointer: CGPoint(x: 40, y: 0)), .none)
-        XCTAssertEqual(machine.update(chordPressed: false, pointer: CGPoint(x: 40, y: 0)), .finish)
-        XCTAssertEqual(machine.update(chordPressed: false, pointer: .zero), .none)
-    }
-
-    func testEscapePreventsReleaseLaunchAndRequiresFreshChord() {
-        var machine = GestureStateMachine()
-        _ = machine.update(chordPressed: true, pointer: .zero)
-        _ = machine.update(chordPressed: true, pointer: CGPoint(x: 20, y: 0))
-        machine.cancel()
-        XCTAssertEqual(machine.update(chordPressed: true, pointer: CGPoint(x: 60, y: 0)), .none)
-        XCTAssertEqual(machine.update(chordPressed: false, pointer: .zero), .none)
-        XCTAssertEqual(machine.update(chordPressed: true, pointer: .zero), .none)
-        XCTAssertEqual(machine.update(chordPressed: true, pointer: CGPoint(x: 20, y: 0)), .show)
     }
 }
 
@@ -354,5 +259,93 @@ final class ConfigurationTests: XCTestCase {
         try original.write(to: file.url)
         XCTAssertThrowsError(try file.load())
         XCTAssertEqual(try Data(contentsOf: file.url), original)
+    }
+
+    private func encodedObject(_ config: PaletteConfiguration) throws -> [String: Any] {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
+    }
+
+    func testSettingsFromAnotherVersionFallBackIndividuallyAndKeepTheList() throws {
+        var config = PaletteConfiguration()
+        config.items = [LauncherItem(name: "B", path: "/Apps/B.app"), LauncherItem(name: "A", path: "/Apps/A.app")]
+        config.columnCount = 9
+        config.followsDock = true
+        var object = try encodedObject(config)
+        object["searchScope"] = "everywhere"               // a case added by a newer version
+        object["gestureOpeningMode"] = 3                    // wrong type
+        object["tabSwitching"] = ["scrollEnabled": false, "scrollModifiers": ["Fn"]]
+        object["placement"] = "not an object"
+        object.removeValue(forKey: "shortcut")              // a field a future version stops writing
+        object.removeValue(forKey: "gestureChord")
+        object["someFutureSetting"] = ["nested": true]
+        let restored = try JSONDecoder().decode(PaletteConfiguration.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertEqual(restored.items, config.items)
+        XCTAssertEqual(restored.columnCount, 9)
+        XCTAssertTrue(restored.followsDock)
+        XCTAssertEqual(restored.searchScope, .currentTab)
+        XCTAssertEqual(restored.gestureOpeningMode, .click)
+        XCTAssertFalse(restored.tabSwitching.scrollEnabled)
+        XCTAssertEqual(restored.tabSwitching.scrollModifiers, [.control])
+        XCTAssertEqual(restored.placement, PalettePlacement())
+        XCTAssertEqual(restored.shortcut, .disabled)
+        XCTAssertEqual(restored.gestureChord, .commandOption)
+    }
+
+    func testUnreadableLauncherListStillStopsTheLoadAndNamesTheField() throws {
+        var object = try encodedObject(PaletteConfiguration())
+        object["items"] = [["name": "No path"]]
+        let data = try JSONSerialization.data(withJSONObject: object)
+        XCTAssertThrowsError(try JSONDecoder().decode(PaletteConfiguration.self, from: data)) { error in
+            XCTAssertEqual(ConfigurationFile.describe(error), "缺少字段 items[0].path。")
+        }
+        object["items"] = "wrong"
+        XCTAssertThrowsError(try JSONDecoder().decode(PaletteConfiguration.self, from: JSONSerialization.data(withJSONObject: object))) { error in
+            XCTAssertEqual(ConfigurationFile.describe(error), "字段 items 的类型不正确。")
+        }
+        XCTAssertThrowsError(try JSONDecoder().decode(PaletteConfiguration.self, from: Data("{".utf8))) { error in
+            XCTAssertEqual(ConfigurationFile.describe(error), "文件不是有效的 JSON。")
+        }
+    }
+
+    func testNewerSchemaIsRefusedWithoutTouchingTheFile() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = ConfigurationFile(url: directory.appendingPathComponent("state.json"))
+        var object = try encodedObject(PaletteConfiguration())
+        object["schemaVersion"] = 2
+        let original = try JSONSerialization.data(withJSONObject: object)
+        try original.write(to: file.url)
+        XCTAssertThrowsError(try file.load()) { error in
+            XCTAssertEqual(error as? ConfigurationFileError, .unsupportedSchema(2))
+        }
+        XCTAssertEqual(try Data(contentsOf: file.url), original)
+    }
+
+    func testUnreadableFileIsMovedAsideNeverDeleted() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = ConfigurationFile(url: directory.appendingPathComponent("state.json"))
+        let original = Data("broken configuration".utf8)
+        let moment = Date(timeIntervalSince1970: 1_800_000_000)
+        try original.write(to: file.url)
+        let first = try file.backUpUnreadableFile(now: moment)
+        try original.write(to: file.url)
+        let second = try file.backUpUnreadableFile(now: moment)
+        XCTAssertNotEqual(first, second, "A second backup in the same second must not overwrite the first")
+        XCTAssertTrue(first.lastPathComponent.hasPrefix("state.corrupt-"))
+        XCTAssertEqual(try Data(contentsOf: first), original)
+        XCTAssertEqual(try Data(contentsOf: second), original)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.url.path))
+    }
+
+    func testPreviousListRoundTripsAndOlderFilesHaveNone() throws {
+        var config = PaletteConfiguration()
+        config.previousItems = [LauncherItem(name: "Old", path: "/Apps/Old.app")]
+        XCTAssertEqual(try JSONDecoder().decode(PaletteConfiguration.self, from: JSONEncoder().encode(config)), config)
+        var object = try encodedObject(config)
+        object.removeValue(forKey: "previousItems")
+        XCTAssertNil(try JSONDecoder().decode(PaletteConfiguration.self, from: JSONSerialization.data(withJSONObject: object)).previousItems)
     }
 }

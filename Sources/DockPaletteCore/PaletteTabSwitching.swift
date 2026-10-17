@@ -5,6 +5,14 @@ public struct PaletteTabSwitching: Codable, Equatable, Sendable {
     public var scrollModifiers: Set<GestureModifier> = [.control]
     public init() {}
 
+    private enum CodingKeys: String, CodingKey { case scrollEnabled, scrollModifiers }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        scrollEnabled = values.lenient(Bool.self, forKey: .scrollEnabled) ?? true
+        scrollModifiers = values.lenientModifiers(forKey: .scrollModifiers) ?? [.control]
+    }
+
     public func matches(_ modifiers: Set<GestureModifier>) -> Bool {
         scrollEnabled && !scrollModifiers.isEmpty && modifiers == scrollModifiers
     }

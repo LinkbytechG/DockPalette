@@ -7,14 +7,18 @@ public struct ActivationStateMachine {
     private var cancelled = false
     public init() {}
 
+    /// `mouseButtonDown` reports any physical button held during this sample.
     public mutating func update(held: Bool, pointer: CGPoint, mouseAction: ActivationMouseAction,
-                                clickedButton: Int? = nil) -> Action {
+                                clickedButton: Int? = nil, mouseButtonDown: Bool = false) -> Action {
         guard held else {
             let finish = triggered && !cancelled
             self = Self()
             return finish ? .finish : .none
         }
         guard !cancelled, !triggered else { return .none }
+        // Option-Command dragging (Finder aliases, three-finger drag) is not a summon gesture.
+        // Ignore the rest of this hold so the drop and its follow-up movement cannot open the panel either.
+        if mouseAction == .move && mouseButtonDown { cancelled = true; return .none }
         if origin == nil { origin = pointer }
         let shouldShow: Bool
         switch mouseAction {

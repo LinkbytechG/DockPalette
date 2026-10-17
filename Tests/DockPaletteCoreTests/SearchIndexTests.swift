@@ -2,15 +2,15 @@ import XCTest
 @testable import DockPaletteCore
 
 final class SearchIndexTests: XCTestCase {
-    func testCachedSearchMatchesExistingSearchAcrossLanguagesAndKeepsOrder() {
-        let items = [LauncherItem(name: "备忘录", path: "/System/Applications/Notes.app", bundleIdentifier: "com.apple.Notes"),
-                     LauncherItem(name: "Café", path: "/Apps/Cafe.app"),
-                     LauncherItem(name: "Visual Studio Code", path: "/Apps/Code.app", bundleIdentifier: "com.microsoft.VSCode")]
+    func testCachedSearchMatchesAcrossLanguagesAndKeepsOrder() {
+        let notes = LauncherItem(name: "备忘录", path: "/System/Applications/Notes.app", bundleIdentifier: "com.apple.Notes")
+        let cafe = LauncherItem(name: "Café", path: "/Apps/Cafe.app")
+        let code = LauncherItem(name: "Visual Studio Code", path: "/Apps/Code.app", bundleIdentifier: "com.microsoft.VSCode")
+        let items = [notes, cafe, code]
         let index = AppSearchIndex(items)
-        for query in ["", " \n ", "备忘", "ＮＯＴＥＳ", "cafe", "code visual", "com.apple", "not found"] {
-            XCTAssertEqual(index.filter(query: query), AppSearch.filter(items, query: query))
-        }
-        XCTAssertEqual(index.filter(query: ""), items)
+        let expected: [(String, [LauncherItem])] = [("", items), (" \n ", items), ("备忘", [notes]), ("ＮＯＴＥＳ", [notes]),
+                                                    ("cafe", [cafe]), ("code visual", [code]), ("com.apple", [notes]), ("not found", [])]
+        for (query, result) in expected { XCTAssertEqual(index.filter(query: query), result, query) }
     }
 
     func testReplacingCatalogIndexDropsRemovedAppsAndUsesUpdatedNamesAndPaths() {

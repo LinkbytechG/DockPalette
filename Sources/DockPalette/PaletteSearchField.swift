@@ -25,6 +25,8 @@ struct PaletteSearchField: NSViewRepresentable {
 
         func controlTextDidChange(_ notification: Notification) {
             guard let field = notification.object as? NSTextField else { return }
+            // Unconfirmed pinyin/kana would briefly filter to "no matches"; wait until the input method commits.
+            if (field.currentEditor() as? NSTextView)?.hasMarkedText() == true { return }
             onChange(field.stringValue)
         }
 

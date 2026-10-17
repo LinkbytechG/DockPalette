@@ -63,7 +63,7 @@ struct TrackpadPagingView: NSViewRepresentable {
 
         private func handle(_ event: NSEvent) -> NSEvent? {
             // Leave the configured chord to the panel-wide tab handler regardless of monitor order.
-            if tabSwitching.matches(PaletteTabScrollInput.modifiers(event.modifierFlags)) {
+            if tabSwitching.matches(InputModifiers.read(event.modifierFlags)) {
                 if tracker.isHorizontal { update?(.finished(.init(cancelled: true))) }
                 reset()
                 return event
@@ -78,12 +78,7 @@ struct TrackpadPagingView: NSViewRepresentable {
             }
             // NSEvent already applies the user's natural-scrolling preference to these deltas.
             guard event.momentumPhase.isEmpty else { return nil }
-            let phase: PaletteScrollPaging.Phase
-            if event.phase.contains(.cancelled) { phase = .cancelled }
-            else if event.phase.contains(.ended) { phase = .ended }
-            else if event.phase.contains(.began) { phase = .began }
-            else if event.phase.contains(.mayBegin) { phase = .mayBegin }
-            else { phase = event.phase.isEmpty ? .unphased : .changed }
+            let phase = PaletteScrollPaging.Phase(event.phase)
             if (phase == .began || phase == .mayBegin) && tracker.isHorizontal { update?(.finished(.init(cancelled: true))) }
             quietTimer?.invalidate()
             quietTimer = nil

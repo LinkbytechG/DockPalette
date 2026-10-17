@@ -2,25 +2,6 @@ import AppKit
 import ApplicationServices
 import DockPaletteCore
 
-enum InputModifiers {
-    static func read(_ flags: NSEvent.ModifierFlags) -> Set<GestureModifier> {
-        var result = Set<GestureModifier>()
-        if flags.contains(.command) { result.insert(.command) }
-        if flags.contains(.option) { result.insert(.option) }
-        if flags.contains(.control) { result.insert(.control) }
-        if flags.contains(.shift) { result.insert(.shift) }
-        return result
-    }
-    static func read(_ flags: CGEventFlags) -> Set<GestureModifier> {
-        var result = Set<GestureModifier>()
-        if flags.contains(.maskCommand) { result.insert(.command) }
-        if flags.contains(.maskAlternate) { result.insert(.option) }
-        if flags.contains(.maskControl) { result.insert(.control) }
-        if flags.contains(.maskShift) { result.insert(.shift) }
-        return result
-    }
-}
-
 @MainActor
 final class ActivationController {
     var onShow: (() -> Void)?
@@ -34,6 +15,10 @@ final class ActivationController {
     private var heldMouseButtons = Set<Int>()
     private var mouseCapture = MouseTriggerCapture()
     private var timer: Timer?
+    private var timerInterval: TimeInterval = 0
+    /// Keeps App Nap from coalescing the fast samples while a chord is actually being held.
+    private var trackingActivity: NSObjectProtocol?
+    private var needsMouseAccess = false
     private var tap: CFMachPort?
     private var tapSource: CFRunLoopSource?
     private var generation = UUID()
@@ -57,14 +42,20 @@ final class ActivationController {
         }
     }
 
+    /// Idle sampling only has to notice a held modifier; once one is held, movement is sampled at display-like rates.
+    private static let idleInterval: TimeInterval = 0.1
+    private static let trackingInterval: TimeInterval = 0.025
+
     func configure(_ configuration: ActivationConfiguration, suspended: Bool) {
         generation = UUID()
-        timer?.invalidate(); timer = nil
+        stopTimer()
         hotKeys.unregisterAll()
         removeTap()
         bindings.removeAll(); machines.removeAll(); heldKeys.removeAll(); heldMouseButtons.removeAll()
+        mouseCapture = MouseTriggerCapture()
         registrationErrors.removeAll()
         guard !suspended, configuration.enabled else { onStatus?(nil, false); return }
+        registrationErrors = configuration.problems
         if let primary = configuration.primary { bindings[1] = primary }
         if let additional = configuration.additional {
             if let primary = configuration.primary, additional.input.hasSameSignal(as: primary.input) {
@@ -78,14 +69,32 @@ final class ActivationController {
                 bindings.removeValue(forKey: id)
             }
         }
+        needsMouseAccess = bindings.values.contains { $0.requiresMouseAccess }
         refreshMouseAccess()
         guard !bindings.isEmpty else { return }
-        let timer = Timer(timeInterval: 0.04, repeats: true) { [weak self] _ in
+        schedule(Self.idleInterval)
+    }
+
+    private func schedule(_ interval: TimeInterval) {
+        guard timer == nil || timerInterval != interval else { return }
+        timer?.invalidate()
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
-        timer.tolerance = 0.01
+        timer.tolerance = interval / 4
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+        timerInterval = interval
+    }
+
+    private func stopTimer() {
+        timer?.invalidate(); timer = nil
+        endTrackingActivity()
+    }
+
+    private func endTrackingActivity() {
+        if let trackingActivity { ProcessInfo.processInfo.endActivity(trackingActivity) }
+        trackingActivity = nil
     }
 
     func cancel() {
@@ -94,7 +103,7 @@ final class ActivationController {
     }
 
     private func tick() {
-        if Date().timeIntervalSince(lastAccessCheck) >= 1 { refreshMouseAccess() }
+        if needsMouseAccess, Date().timeIntervalSince(lastAccessCheck) >= 1 { refreshMouseAccess() }
         let flags = InputModifiers.read(NSEvent.modifierFlags)
         let buttons = NSEvent.pressedMouseButtons
         heldMouseButtons = Set((0..<32).filter { buttons & (1 << $0) != 0 })
@@ -103,12 +112,24 @@ final class ActivationController {
             _ = update(id, binding: binding, held: binding.input.matches(modifiers: flags,
                         keyHeld: heldKeys.contains(id), mouseButtons: heldMouseButtons))
         }
+        let engaged = !flags.isEmpty || !heldKeys.isEmpty || !heldMouseButtons.isEmpty
+        if engaged, trackingActivity == nil {
+            trackingActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
+                                                                     reason: "Tracking the DockPalette activation chord")
+        } else if !engaged {
+            endTrackingActivity()
+        }
+        schedule(engaged ? Self.trackingInterval : Self.idleInterval)
     }
 
     @discardableResult
     private func update(_ id: UInt32, binding: ActivationBinding, held: Bool, clickedButton: Int? = nil) -> Bool {
+        // A recorded mouse-button trigger is itself a held button; only other buttons mean a drag.
+        var otherButtons = NSEvent.pressedMouseButtons
+        if binding.input.kind == .mouseButton, let code = binding.input.code { otherButtons &= ~(1 << Int(code)) }
         let action = machines[id, default: ActivationStateMachine()].update(held: held, pointer: NSEvent.mouseLocation,
-                                                                           mouseAction: binding.mouseAction, clickedButton: clickedButton)
+                                                                           mouseAction: binding.mouseAction, clickedButton: clickedButton,
+                                                                           mouseButtonDown: otherButtons != 0)
         let currentGeneration = generation
         if action != .none {
             DispatchQueue.main.async { [weak self] in
@@ -127,7 +148,7 @@ final class ActivationController {
 
     private func refreshMouseAccess() {
         lastAccessCheck = Date()
-        let needed = bindings.values.contains { $0.requiresMouseAccess }
+        let needed = needsMouseAccess
         var accessMessage: String?
         if needed {
             if !AXIsProcessTrusted() {
@@ -162,7 +183,8 @@ final class ActivationController {
     /// Consume only a configured trigger and its matching mouse-up, avoiding a simultaneous Back or context-menu action.
     private func handleMouse(type: CGEventType, event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            cancel(); heldMouseButtons.removeAll()
+            // Releases may have been dropped while disabled; an old pairing would swallow an unrelated mouse-up later.
+            cancel(); heldMouseButtons.removeAll(); mouseCapture = MouseTriggerCapture()
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return false
         }
@@ -186,10 +208,12 @@ final class ActivationController {
         if let tap { CGEvent.tapEnable(tap: tap, enable: false); CFMachPortInvalidate(tap) }
         if let tapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), tapSource, .commonModes) }
         tap = nil; tapSource = nil
+        mouseCapture = MouseTriggerCapture()
     }
 
     deinit {
         timer?.invalidate()
+        if let trackingActivity { ProcessInfo.processInfo.endActivity(trackingActivity) }
         if let tap { CGEvent.tapEnable(tap: tap, enable: false); CFMachPortInvalidate(tap) }
         if let tapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), tapSource, .commonModes) }
         if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }

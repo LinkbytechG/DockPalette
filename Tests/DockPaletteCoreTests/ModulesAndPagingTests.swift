@@ -42,12 +42,13 @@ final class ModulesAndPagingTests: XCTestCase {
         let cafe = LauncherItem(name: "Café", path: "/Applications/Cafe.app")
         let code = LauncherItem(name: "Visual Studio Code", path: "/Applications/Code.app")
         let items = [notes, cafe, code]
-        XCTAssertEqual(AppSearch.filter(items, query: "備忘"), [])
-        for query in ["备忘", "ＮＯＴＥＳ", "com.apple.notes"] { XCTAssertEqual(AppSearch.filter(items, query: query), [notes]) }
-        XCTAssertEqual(AppSearch.filter(items, query: "cafe"), [cafe])
-        XCTAssertEqual(AppSearch.filter(items, query: "code visual"), [code])
-        XCTAssertEqual(AppSearch.filter(items, query: "  \n "), items)
-        XCTAssertEqual(AppSearch.filter(items, query: "no match"), [])
+        let index = AppSearchIndex(items)
+        XCTAssertEqual(index.filter(query: "備忘"), [])
+        for query in ["备忘", "ＮＯＴＥＳ", "com.apple.notes"] { XCTAssertEqual(index.filter(query: query), [notes]) }
+        XCTAssertEqual(index.filter(query: "cafe"), [cafe])
+        XCTAssertEqual(index.filter(query: "code visual"), [code])
+        XCTAssertEqual(index.filter(query: "  \n "), items)
+        XCTAssertEqual(index.filter(query: "no match"), [])
     }
 
     func testPaginationIncludesEveryItemExactlyOnceAndKeepsOrder() {

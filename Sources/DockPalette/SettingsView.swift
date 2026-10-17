@@ -11,6 +11,8 @@ struct SettingsView: View {
     @State private var draggingID: String?
     @State private var confirmImport = false
     @State private var confirmSync = false
+    @State private var confirmRestore = false
+    @State private var confirmStartOver = false
     @State private var recorderTarget: RecorderTarget?
     private enum RecorderTarget: String, Identifiable {
         case primary, additional
@@ -19,8 +21,10 @@ struct SettingsView: View {
     private var theme: PaletteTheme { store.configuration.theme }
     private var activation: ActivationConfiguration { store.configuration.activationSettings }
 
-    private var filteredItems: [LauncherItem] {
-        search.isEmpty ? store.items : store.items.filter { $0.name.localizedCaseInsensitiveContains(search) }
+    /// Positions come from the full list, so filtered rows keep their real numbers without a lookup per row.
+    private var filteredRows: [(offset: Int, element: LauncherItem)] {
+        let rows = Array(store.items.enumerated())
+        return search.isEmpty ? rows : rows.filter { $0.element.name.localizedCaseInsensitiveContains(search) }
     }
 
     var body: some View {
@@ -45,6 +49,15 @@ struct SettingsView: View {
                 about.tabItem { Label("关于", systemImage: "info.circle") }
             }.padding(.horizontal, 20).padding(.bottom, 16)
 
+            if store.configurationReadFailed {
+                HStack(alignment: .top) {
+                    Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                    Text("配置文件无法读取，原文件已保留；恢复之前，所有更改都不会保存。").font(.system(size: 11))
+                    Spacer()
+                    Button("备份原文件并重新开始…") { confirmStartOver = true }.controlSize(.small)
+                }
+                .padding(12).background(Color.orange.opacity(0.08))
+            }
             if let message = store.message {
                 HStack(alignment: .top) {
                     Image(systemName: "info.circle").foregroundStyle(theme.color)
@@ -59,7 +72,7 @@ struct SettingsView: View {
         .sheet(item: $recorderTarget, onDismiss: { store.isRecordingActivation = false }) { target in
             InputRecorderView(allowsMouse: target == .additional, onSave: { input in
                 store.updateActivation {
-                    if target == .primary { $0.customInput = input } else { $0.additionalInput = input }
+                    if target == .primary { $0.setCustomInput(input) } else { $0.additionalInput = input }
                 }
                 recorderTarget = nil
             }, onCancel: { recorderTarget = nil })
@@ -69,6 +82,18 @@ struct SettingsView: View {
             Button("重新导入") { store.reimportDock() }
         } message: {
             Text("本面板的应用和顺序将替换为 Dock 当前固定的应用。原生 Dock 不会被修改。")
+        }
+        .alert("恢复导入前的列表？", isPresented: $confirmRestore) {
+            Button("取消", role: .cancel) {}
+            Button("恢复") { store.restorePreviousItems() }
+        } message: {
+            Text("应用列表将换回最近一次从 Dock 导入前的 \(store.previousItems?.count ?? 0) 个应用，并关闭跟随 Dock。当前列表会保留为备份，可以再换回来。")
+        }
+        .alert("备份原配置并重新开始？", isPresented: $confirmStartOver) {
+            Button("取消", role: .cancel) {}
+            Button("备份并重新开始") { store.backUpUnreadableConfigurationAndStartOver() }
+        } message: {
+            Text("无法读取的 state.json 会改名保存在同一文件夹，不会删除。随后从 Dock 重新导入应用，其他设置恢复默认。")
         }
         .alert("启用跟随 Dock？", isPresented: $confirmSync) {
             Button("取消", role: .cancel) {}
@@ -98,10 +123,18 @@ struct SettingsView: View {
                 Button { store.chooseApplications() } label: { Label("添加应用…", systemImage: "plus") }
                     .disabled(store.configuration.followsDock)
             }
+            if let previous = store.previousItems, !previous.isEmpty {
+                HStack {
+                    Text("最近一次从 Dock 导入替换了原来的 \(previous.count) 个应用。").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("恢复导入前的列表…") { confirmRestore = true }.controlSize(.small)
+                }
+            }
             ScrollView {
                 LazyVStack(spacing: 1) {
-                    ForEach(filteredItems) { item in
-                        applicationRow(item)
+                    ForEach(filteredRows, id: \.element.id) { row in
+                        let item = row.element
+                        applicationRow(item, index: row.offset)
                             .onDrag {
                                 guard !store.configuration.followsDock, search.isEmpty else { return NSItemProvider() }
                                 draggingID = item.id
@@ -125,16 +158,15 @@ struct SettingsView: View {
         }.padding(16)
     }
 
-    private func applicationRow(_ item: LauncherItem) -> some View {
-        let index = store.items.firstIndex(where: { $0.id == item.id }) ?? 0
-        return HStack(spacing: 10) {
+    private func applicationRow(_ item: LauncherItem, index: Int) -> some View {
+        HStack(spacing: 10) {
             Image(systemName: "line.3.horizontal").font(.system(size: 10)).foregroundStyle(.tertiary)
             Text(String(format: "%02d", index + 1)).font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(.secondary).frame(width: 22)
             Image(nsImage: store.icon(for: item)).resizable().frame(width: 30, height: 30)
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.name).font(.system(size: 12, weight: .medium))
-                Text(store.resolvedURL(for: item) == nil ? "应用已移动或不再存在" : item.path)
+                Text(store.isMissing(item) ? "应用已移动或不再存在" : item.path)
                     .font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
             Spacer(minLength: 6)
@@ -172,12 +204,16 @@ struct SettingsView: View {
                         Button("录入快捷键…") { beginRecording(.primary) }
                     }.disabled(!activation.enabled)
                     Picker("② 鼠标动作", selection: Binding(get: { activation.customMouseAction }, set: { value in store.updateActivation { $0.customMouseAction = value } })) {
-                        ForEach(ActivationMouseAction.allCases, id: \.self) { Text($0.title).tag($0) }
+                        ForEach(activation.customMouseActionChoices, id: \.self) { Text($0.title).tag($0) }
                     }.disabled(!activation.enabled)
                     Text(activation.customMouseAction == .none
                          ? "只按录入的快捷键即可呼出，点击图标打开；再按一次收起。"
                          : "按住录入的快捷键，再完成所选鼠标动作即可呼出。")
                         .font(.caption).foregroundStyle(.secondary)
+                    if activation.customInput?.isModifierOnly == true {
+                        Text("只用修饰键时需要搭配鼠标动作，避免挡住同组合的系统快捷键。")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             } header: { Text("主要呼出方式") }
             Section {
@@ -191,7 +227,7 @@ struct SettingsView: View {
                     }
                     Button("录入设备按键…") { beginRecording(.additional) }
                 }.disabled(!activation.enabled || !activation.additionalEnabled)
-                Text("可录入鼠标前进 / 后退键、中键、键盘特殊键或设备映射的快捷键。按一次呼出，点击图标打开；与上方方案同时可用。")
+                Text("可录入鼠标前进 / 后退键、中键、F1–F20 或设备映射的快捷键。按一次呼出，点击图标打开；与上方方案同时可用。")
                     .font(.caption).foregroundStyle(.secondary)
                 DisclosureGroup("设备按键录不到？") {
                     Text("部分设备软件会接管侧键或媒体键。可在 Logi Options / Options+ 等软件中，把目标按键映射为一个空闲快捷键，再在这里录入该快捷键。不同鼠标的按钮编号可能不同，请按实际按键录入。")

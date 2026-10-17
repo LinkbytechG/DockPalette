@@ -12,6 +12,17 @@ public struct LauncherItem: Codable, Equatable, Identifiable, Sendable {
         self.bundleIdentifier = bundleIdentifier.flatMap { $0.isEmpty ? nil : $0 }
     }
 
+    private enum CodingKeys: String, CodingKey { case name, path, bundleIdentifier }
+
+    /// Name and path stay required: a launcher entry that cannot be read must stop the load
+    /// (and leave the file untouched) rather than silently disappear from the user's list.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        name = try values.decode(String.self, forKey: .name)
+        path = try values.decode(String.self, forKey: .path)
+        bundleIdentifier = try values.decodeIfPresent(String.self, forKey: .bundleIdentifier)
+    }
+
     public static func unique(_ items: [LauncherItem]) -> [LauncherItem] {
         var identities = Set<String>()
         var paths = Set<String>()
@@ -121,38 +132,42 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
     }
     public var activation: ActivationConfiguration?
     public var activationSettings: ActivationConfiguration { activation ?? .migrating(self) }
+    /// The list as it was before the most recent Dock import replaced it, so a reset or rebuilt Dock can be undone.
+    public var previousItems: [LauncherItem]?
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, items, followsDock, shortcut, gestureEnabled, gestureChord, gestureOpeningMode, columnCount, activation
         case iconSize, iconSpacing, showsAppNames, rowCount, moduleOrder, placement, tabAppearances, dockFixedRows, dockRunningRows, theme
-        case tabSwitching, searchScope
+        case tabSwitching, searchScope, previousItems
     }
 
+    /// Only the launcher list is strict. Every setting falls back on its own, so a value written by
+    /// another version (an unknown case, a new or missing field) cannot make the whole file unreadable.
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        schemaVersion = try values.decode(Int.self, forKey: .schemaVersion)
+        schemaVersion = values.lenient(Int.self, forKey: .schemaVersion) ?? 1
         items = try values.decode([LauncherItem].self, forKey: .items)
-        followsDock = try values.decode(Bool.self, forKey: .followsDock)
-        shortcut = try values.decode(ShortcutPreset.self, forKey: .shortcut)
-        gestureEnabled = try values.decode(Bool.self, forKey: .gestureEnabled)
-        gestureChord = try values.decode(GestureChord.self, forKey: .gestureChord)
+        previousItems = values.lenient([LauncherItem].self, forKey: .previousItems)
+        followsDock = values.lenient(Bool.self, forKey: .followsDock) ?? false
+        shortcut = values.lenient(ShortcutPreset.self, forKey: .shortcut) ?? .disabled
+        gestureEnabled = values.lenient(Bool.self, forKey: .gestureEnabled) ?? true
+        gestureChord = values.lenient(GestureChord.self, forKey: .gestureChord) ?? .commandOption
         // 0.1.0 has no opening-mode key. Adopt the new default without replacing the user's list.
-        gestureOpeningMode = try values.decodeIfPresent(GestureOpeningMode.self, forKey: .gestureOpeningMode) ?? .click
-        columnCount = PaletteLayout.clampedColumnCount(
-            try values.decodeIfPresent(Int.self, forKey: .columnCount) ?? PaletteLayout.defaultColumns)
-        activation = try values.decodeIfPresent(ActivationConfiguration.self, forKey: .activation)
-        iconSize = PaletteLayout.clampedIconSize(try values.decodeIfPresent(Int.self, forKey: .iconSize) ?? PaletteLayout.defaultIconSize)
-        iconSpacing = PaletteLayout.clampedIconSpacing(try values.decodeIfPresent(Int.self, forKey: .iconSpacing) ?? PaletteLayout.defaultIconSpacing)
-        showsAppNames = try values.decodeIfPresent(Bool.self, forKey: .showsAppNames) ?? true
-        rowCount = PaletteLayout.clampedRowCount(try values.decodeIfPresent(Int.self, forKey: .rowCount) ?? PaletteLayout.defaultRows)
-        dockFixedRows = PaletteLayout.clampedRowCount(try values.decodeIfPresent(Int.self, forKey: .dockFixedRows) ?? PaletteDockLayout.defaultFixedRows)
-        dockRunningRows = PaletteLayout.clampedRowCount(try values.decodeIfPresent(Int.self, forKey: .dockRunningRows) ?? PaletteDockLayout.defaultRunningRows)
-        moduleOrder = PaletteModules.normalizedOrder(try values.decodeIfPresent([String].self, forKey: .moduleOrder) ?? PaletteModules.defaultOrder)
-        placement = try values.decodeIfPresent(PalettePlacement.self, forKey: .placement) ?? PalettePlacement()
-        tabAppearances = try values.decodeIfPresent([String: PaletteTabAppearance].self, forKey: .tabAppearances) ?? [:]
-        tabSwitching = try values.decodeIfPresent(PaletteTabSwitching.self, forKey: .tabSwitching) ?? PaletteTabSwitching()
-        searchScope = try values.decodeIfPresent(PaletteSearchScope.self, forKey: .searchScope) ?? .currentTab
-        theme = try values.decodeIfPresent(PaletteTheme.self, forKey: .theme) ?? PaletteTheme()
+        gestureOpeningMode = values.lenient(GestureOpeningMode.self, forKey: .gestureOpeningMode) ?? .click
+        columnCount = PaletteLayout.clampedColumnCount(values.lenient(Int.self, forKey: .columnCount) ?? PaletteLayout.defaultColumns)
+        activation = values.lenient(ActivationConfiguration.self, forKey: .activation)
+        iconSize = PaletteLayout.clampedIconSize(values.lenient(Int.self, forKey: .iconSize) ?? PaletteLayout.defaultIconSize)
+        iconSpacing = PaletteLayout.clampedIconSpacing(values.lenient(Int.self, forKey: .iconSpacing) ?? PaletteLayout.defaultIconSpacing)
+        showsAppNames = values.lenient(Bool.self, forKey: .showsAppNames) ?? true
+        rowCount = PaletteLayout.clampedRowCount(values.lenient(Int.self, forKey: .rowCount) ?? PaletteLayout.defaultRows)
+        dockFixedRows = PaletteLayout.clampedRowCount(values.lenient(Int.self, forKey: .dockFixedRows) ?? PaletteDockLayout.defaultFixedRows)
+        dockRunningRows = PaletteLayout.clampedRowCount(values.lenient(Int.self, forKey: .dockRunningRows) ?? PaletteDockLayout.defaultRunningRows)
+        moduleOrder = PaletteModules.normalizedOrder(values.lenient([String].self, forKey: .moduleOrder) ?? PaletteModules.defaultOrder)
+        placement = values.lenient(PalettePlacement.self, forKey: .placement) ?? PalettePlacement()
+        tabAppearances = values.lenient([String: PaletteTabAppearance].self, forKey: .tabAppearances) ?? [:]
+        tabSwitching = values.lenient(PaletteTabSwitching.self, forKey: .tabSwitching) ?? PaletteTabSwitching()
+        searchScope = values.lenient(PaletteSearchScope.self, forKey: .searchScope) ?? .currentTab
+        theme = values.lenient(PaletteTheme.self, forKey: .theme) ?? PaletteTheme()
     }
 }

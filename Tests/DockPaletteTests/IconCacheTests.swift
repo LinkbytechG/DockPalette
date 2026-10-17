@@ -174,6 +174,52 @@ final class IconCacheTests: XCTestCase {
         XCTAssertLessThanOrEqual(cache.retainedCost, limit)
     }
 
+    @MainActor func testWarmUpKeepsTheRecencyOfIconsAPageShowed() async throws {
+        let entries = NSCache<NSString, PaletteIconAsset>()
+        let loader = Loader()
+        let limit = 2 * 64 * 64 * 4
+        let cache = PaletteIconCache(entries: entries, retentionLimit: limit, loader: { loader.load($0, pixels: $1) })
+        let items = (0..<3).map { LauncherItem(name: "App \($0)", path: "/Synthetic/\($0).app") }
+        cache.prepareCatalog(Array(items.prefix(2)), size: 32)
+        weak let shown = cache.asset(for: items[0], size: 32) // A page displays the first icon.
+        await waitForBitmap(try XCTUnwrap(shown), pixels: 64)
+        for _ in 0..<20 { await Task.yield() }
+        // An app launches: the catalog grows and warm-up walks every icon again.
+        cache.prepareCatalog(items, size: 32)
+        for _ in 0..<20 { await Task.yield() }
+        entries.removeAllObjects()
+        XCTAssertNotNil(shown, "Warm-up must not rank the shown icon below icons nobody has looked at")
+        XCTAssertEqual(cache.retainedCost, limit)
+    }
+
+    @MainActor func testLaunchReloadsAnIconOnlyAfterTheBundleChanged() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("DockPaletteIconTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let info = directory.appendingPathComponent("Probe.app/Contents/Info.plist")
+        try FileManager.default.createDirectory(at: info.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("<plist/>".utf8).write(to: info)
+        let loader = Loader()
+        let cache = PaletteIconCache(loader: { loader.load($0, pixels: $1) })
+        let item = LauncherItem(name: "Probe", path: directory.appendingPathComponent("Probe.app").path)
+        cache.prepareCatalog([item], size: 32)
+        let asset = cache.asset(for: item, size: 32)
+        await waitForBitmap(asset, pixels: 64)
+        let loads = loader.count
+        XCTAssertFalse(cache.reloadIfSourceChanged(item), "Relaunching an unchanged app must not decode its icon again")
+        XCTAssertEqual(loader.count, loads)
+
+        // An updater rewrites the bundle; the next launch reloads the same asset in place.
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(120)], ofItemAtPath: info.path)
+        XCTAssertTrue(cache.reloadIfSourceChanged(item))
+        XCTAssertNotNil(asset.bitmap, "The old icon stays visible while the new one loads")
+        let deadline = Date().addingTimeInterval(3)
+        while loader.count == loads && Date() < deadline { try await Task.sleep(nanoseconds: 5_000_000) }
+        XCTAssertEqual(loader.count, loads + 1)
+        XCTAssertTrue(cache.asset(for: item, size: 32) === asset)
+        for _ in 0..<20 { await Task.yield() }
+        XCTAssertFalse(cache.reloadIfSourceChanged(item), "The new date is recorded with the new bitmap")
+    }
+
     @MainActor func testRenderedPageKeepsEveryIconThroughEvictionHoverAndTranslation() async throws {
         let entries = NSCache<NSString, PaletteIconAsset>()
         let loader = Loader()

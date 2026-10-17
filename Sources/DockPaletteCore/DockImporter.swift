@@ -14,10 +14,16 @@ public enum DockImportError: LocalizedError {
 public enum DockImporter {
     /// Reads pinned application tiles only. Never writes to Dock preferences.
     public static func parse(_ data: Data) throws -> [LauncherItem] {
-        guard let root = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-              let tiles = root["persistent-apps"] as? [[String: Any]] else {
+        guard let root = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
             throw DockImportError.invalidPreferences
         }
+        return try parse(persistentApps: root["persistent-apps"])
+    }
+
+    /// Accepts the `persistent-apps` value as read from the Dock's preferences domain.
+    /// An empty but valid array returns no items; deciding whether that may replace a list is the caller's job.
+    public static func parse(persistentApps value: Any?) throws -> [LauncherItem] {
+        guard let tiles = value as? [[String: Any]] else { throw DockImportError.invalidPreferences }
         let items = tiles.compactMap { tile -> LauncherItem? in
             guard tile["tile-type"] as? String == "file-tile",
                   let info = tile["tile-data"] as? [String: Any],

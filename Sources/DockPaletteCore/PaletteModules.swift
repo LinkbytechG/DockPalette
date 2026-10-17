@@ -56,21 +56,6 @@ public enum PaletteSearchScope: String, Codable, CaseIterable, Sendable {
     }
 }
 
-public enum AppSearch {
-    public static func filter(_ items: [LauncherItem], query: String) -> [LauncherItem] {
-        let terms = normalized(query).split(whereSeparator: \.isWhitespace)
-        guard !terms.isEmpty else { return items }
-        return items.filter { item in
-            let filename = URL(fileURLWithPath: item.path).deletingPathExtension().lastPathComponent
-            let text = normalized(item.name + " " + filename + " " + (item.bundleIdentifier ?? ""))
-            return terms.allSatisfy { text.contains($0) }
-        }
-    }
-    fileprivate static func normalized(_ value: String) -> String {
-        value.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
-    }
-}
-
 /// Build when the catalog changes, not during hover or a page-drag frame.
 public struct AppSearchIndex: Sendable {
     private let items: [LauncherItem]
@@ -80,16 +65,21 @@ public struct AppSearchIndex: Sendable {
         self.items = items
         searchableText = items.map { item in
             let filename = URL(fileURLWithPath: item.path).deletingPathExtension().lastPathComponent
-            return AppSearch.normalized(item.name + " " + filename + " " + (item.bundleIdentifier ?? ""))
+            return Self.normalized(item.name + " " + filename + " " + (item.bundleIdentifier ?? ""))
         }
     }
 
+    /// Matches localized names, English file names and bundle identifiers, ignoring case, accents and width.
     public func filter(query: String) -> [LauncherItem] {
-        let terms = AppSearch.normalized(query).split(whereSeparator: \.isWhitespace)
+        let terms = Self.normalized(query).split(whereSeparator: \.isWhitespace)
         guard !terms.isEmpty else { return items }
         return items.indices.compactMap { index in
             terms.allSatisfy { searchableText[index].contains($0) } ? items[index] : nil
         }
+    }
+
+    private static func normalized(_ value: String) -> String {
+        value.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
     }
 }
 

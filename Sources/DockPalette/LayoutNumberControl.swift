@@ -1,4 +1,5 @@
 import SwiftUI
+import DockPaletteCore
 
 struct LayoutNumberControl: View {
     let title: String

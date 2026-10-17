@@ -25,11 +25,11 @@ final class PaletteInteraction: ObservableObject {
     @Published private(set) var filteredItems: [LauncherItem] = []
     private var fixedItems: [LauncherItem] = []
     private var allRunningItems: [LauncherItem] = []
-    var didActivateModule: ((String) -> Void)?
     var requestModule: ((String) -> Void)?
     var requestSearchFocus: (() -> Void)?
     private var indexes: [String: AppSearchIndex] = [:]
     private var globalRunningIndex = AppSearchIndex([])
+    private var sharedIndexes: SearchIndexCache?
     private var subscriptions = Set<AnyCancellable>()
     private var waitingForWindowMouseUp = false
     private var suppressLaunchUntil = Date.distantPast
@@ -54,6 +54,7 @@ final class PaletteInteraction: ObservableObject {
 
     func connect(to store: ApplicationStore) {
         subscriptions.removeAll()
+        sharedIndexes = store.searchIndexes
         refreshModule = { [weak store] id in
             if id == PaletteModules.dock { store?.refreshRunningApps() }
         }
@@ -71,15 +72,19 @@ final class PaletteInteraction: ObservableObject {
         }.store(in: &subscriptions)
     }
 
+    private func index(_ items: [LauncherItem]) -> AppSearchIndex {
+        sharedIndexes?.index(for: items) ?? AppSearchIndex(items)
+    }
+
     func replaceIndex(_ items: [LauncherItem], moduleID: String) {
         if moduleID == PaletteModules.dock { fixedItems = items }
         if moduleID == PaletteModules.running {
             allRunningItems = items
-            globalRunningIndex = AppSearchIndex(items)
+            globalRunningIndex = index(items)
         }
-        if moduleID != PaletteModules.running { indexes[moduleID] = AppSearchIndex(items) }
+        if moduleID != PaletteModules.running { indexes[moduleID] = index(items) }
         if moduleID == PaletteModules.dock || moduleID == PaletteModules.running {
-            indexes[PaletteModules.running] = AppSearchIndex(RunningAppList.excludingFixed(allRunningItems, fixed: fixedItems))
+            indexes[PaletteModules.running] = index(RunningAppList.excludingFixed(allRunningItems, fixed: fixedItems))
         }
         if isGlobalSearching || moduleID == self.moduleID || (isSplit && moduleID == PaletteModules.running) { refreshResults() }
     }
@@ -152,7 +157,6 @@ final class PaletteInteraction: ObservableObject {
         gestureOpeningMode = nil
         refreshResults()
         searchFocusID = UUID()
-        didActivateModule?(id)
     }
     func updateQuery(_ value: String) {
         guard value != query else { return }

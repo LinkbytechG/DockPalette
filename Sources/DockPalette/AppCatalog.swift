@@ -6,6 +6,28 @@ struct AppCatalogSnapshot: Sendable {
     let source: String
 }
 
+enum AppBundleInfo {
+    static func displayName(of bundle: Bundle, at url: URL) -> String {
+        bundle.localizedInfoDictionary?["CFBundleDisplayName"] as? String
+            ?? bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+    }
+
+    /// An unbundled development build has no identifier; it must not match every app that also lacks one.
+    static func isSameApp(_ identifier: String?, as own: String?) -> Bool {
+        guard let identifier, let own else { return false }
+        return identifier == own
+    }
+}
+
+extension LauncherItem {
+    /// The saved path, or the same app found again by bundle identifier after it moved.
+    var resolvedURL: URL? {
+        if FileManager.default.fileExists(atPath: path) { return URL(fileURLWithPath: path) }
+        return bundleIdentifier.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
+    }
+}
+
 enum AppCatalog {
     static func load(excluding identifier: String?) -> AppCatalogSnapshot {
         let manager = FileManager.default
@@ -55,21 +77,30 @@ enum AppCatalog {
 
     private static func item(at url: URL, excluding identifier: String?) -> LauncherItem? {
         guard url.isFileURL, url.pathExtension.lowercased() == "app", FileManager.default.fileExists(atPath: url.path),
-              let bundle = Bundle(url: url), bundle.bundleIdentifier != identifier,
+              let bundle = Bundle(url: url), !AppBundleInfo.isSameApp(bundle.bundleIdentifier, as: identifier),
               bundle.object(forInfoDictionaryKey: "LSBackgroundOnly") as? Bool != true else { return nil }
-        let name = bundle.localizedInfoDictionary?["CFBundleDisplayName"] as? String
-            ?? bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
-            ?? FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
-        return LauncherItem(name: name, path: url.path, bundleIdentifier: bundle.bundleIdentifier)
+        return LauncherItem(name: AppBundleInfo.displayName(of: bundle, at: url), path: url.path,
+                            bundleIdentifier: bundle.bundleIdentifier)
     }
 
     private static func databaseCandidates() -> [URL] {
         let manager = FileManager.default
-        let current = manager.temporaryDirectory.deletingLastPathComponent().appendingPathComponent("0/com.apple.dock.launchpad/db/db")
+        // The per-user Darwin directory, not TMPDIR's parent: a custom TMPDIR from a shell would point elsewhere.
+        let userDirectory = darwinUserDirectory()
+            ?? manager.temporaryDirectory.deletingLastPathComponent().appendingPathComponent("0", isDirectory: true)
+        let current = userDirectory.appendingPathComponent("com.apple.dock.launchpad/db/db")
         let old = manager.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Dock")
         let legacy = ((try? manager.contentsOfDirectory(at: old, includingPropertiesForKeys: nil)) ?? [])
             .filter { $0.pathExtension == "db" && $0.lastPathComponent != "desktoppicture.db" }
             .sorted { $0.path < $1.path }
         return [current] + legacy
+    }
+
+    static func darwinUserDirectory() -> URL? {
+        let length = confstr(_CS_DARWIN_USER_DIR, nil, 0)
+        guard length > 0 else { return nil }
+        var buffer = [CChar](repeating: 0, count: length)
+        guard confstr(_CS_DARWIN_USER_DIR, &buffer, length) > 0 else { return nil }
+        return URL(fileURLWithPath: String(cString: buffer), isDirectory: true)
     }
 }

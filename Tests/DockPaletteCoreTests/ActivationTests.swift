@@ -155,4 +155,99 @@ final class ActivationTests: XCTestCase {
             }
         }
     }
+
+    func testTypingKeysNeedARealModifierAndOnlyFunctionKeysStandAlone() {
+        // Space, Return, Tab, Delete, arrows, paging keys and letters would be taken from every app.
+        for code: UInt16 in [49, 36, 48, 51, 76, 117, 123, 124, 125, 126, 115, 119, 116, 121, 0, 40] {
+            XCTAssertFalse(ActivationInput(code: code).isValid, "key \(code) alone")
+            XCTAssertFalse(ActivationInput(code: code, modifiers: [.shift]).isValid, "Shift + key \(code)")
+            XCTAssertNotNil(ActivationInput(code: code).invalidReason)
+            for modifier: GestureModifier in [.command, .option, .control] {
+                XCTAssertTrue(ActivationInput(code: code, modifiers: [modifier]).isValid)
+            }
+        }
+        for code in ActivationKeys.functionKeyCodes {
+            XCTAssertTrue(ActivationInput(code: code).isValid, "F-key \(code) alone")
+            XCTAssertEqual(ActivationKeys.names[code]?.hasPrefix("F"), true)
+        }
+        XCTAssertEqual(ActivationKeys.functionKeyCodes.count, 20)
+        XCTAssertFalse(ActivationInput(code: 53, modifiers: [.command]).isValid, "Escape stays reserved for cancelling")
+    }
+
+    func testModifierOnlyInputsNeedTwoModifiersAndAMouseAction() {
+        for single: GestureModifier in [.shift, .command, .option, .control] {
+            XCTAssertFalse(ActivationInput(modifiers: [single]).isValid)
+        }
+        let chord = ActivationInput(modifiers: [.option, .command])
+        XCTAssertTrue(chord.isValid)
+        XCTAssertTrue(chord.isModifierOnly)
+        var config = ActivationConfiguration()
+        config.preset = .custom
+        config.customMouseAction = .none
+        config.setCustomInput(chord)
+        XCTAssertEqual(config.customMouseAction, .move, "Recording a chord moves off 'no mouse action'")
+        XCTAssertFalse(config.customMouseActionChoices.contains(.none))
+        XCTAssertNotNil(config.primary)
+        // A file from an older version may still hold the combination; it stays saved but is not registered.
+        config.customMouseAction = .none
+        XCTAssertNil(config.primary)
+        XCTAssertTrue(config.customMouseActionChoices.contains(.none), "The saved value stays selectable so the picker can show it")
+        XCTAssertEqual(config.problems.count, 1)
+        config.setCustomInput(ActivationInput(code: 79, keyLabel: "F18"))
+        XCTAssertEqual(config.customMouseAction, .none, "Keys with no mouse action keep that choice")
+        XCTAssertEqual(config.customMouseActionChoices, ActivationMouseAction.allCases)
+        XCTAssertNotNil(config.primary)
+        XCTAssertEqual(config.problems, [])
+    }
+
+    func testAdditionalInputRejectsModifierOnlyAndExplainsInactiveBindings() {
+        var config = ActivationConfiguration()
+        config.additionalEnabled = true
+        config.additionalInput = ActivationInput(modifiers: [.control, .option])
+        XCTAssertNil(config.additional)
+        config.additionalInput = ActivationInput(code: 49, keyLabel: "Space")
+        XCTAssertNil(config.additional)
+        XCTAssertEqual(config.problems.count, 1)
+        XCTAssertTrue(config.problems[0].contains("Space"))
+        config.additionalInput = ActivationInput(code: 49, modifiers: [.option], keyLabel: "Space")
+        XCTAssertNotNil(config.additional)
+        config.preset = .custom
+        config.customInput = ActivationInput(modifiers: [.shift])
+        XCTAssertNil(config.primary)
+        XCTAssertEqual(config.problems.count, 1)
+        config.enabled = false
+        XCTAssertEqual(config.problems, [])
+    }
+
+    func testMouseDragDuringMovementGestureCancelsUntilRelease() {
+        var machine = ActivationStateMachine()
+        XCTAssertEqual(machine.update(held: true, pointer: .zero, mouseAction: .move), .none)
+        // Option-Command dragging a file in Finder: a button is held while the pointer travels.
+        XCTAssertEqual(machine.update(held: true, pointer: CGPoint(x: 30, y: 0), mouseAction: .move, mouseButtonDown: true), .none)
+        XCTAssertEqual(machine.update(held: true, pointer: CGPoint(x: 80, y: 0), mouseAction: .move), .none,
+                       "Moving after the drop, with the keys still held, must not summon the panel")
+        XCTAssertEqual(machine.update(held: false, pointer: .zero, mouseAction: .move), .none)
+        XCTAssertEqual(machine.update(held: true, pointer: .zero, mouseAction: .move), .none)
+        XCTAssertEqual(machine.update(held: true, pointer: CGPoint(x: 20, y: 0), mouseAction: .move), .show)
+        // Once shown, clicking an icon while the keys are still held keeps the normal release behavior.
+        XCTAssertEqual(machine.update(held: true, pointer: CGPoint(x: 20, y: 0), mouseAction: .move, mouseButtonDown: true), .none)
+        XCTAssertEqual(machine.update(held: false, pointer: .zero, mouseAction: .move), .finish)
+    }
+
+    func testDecodingKeepsKnownBindingsAndDropsUnknownOnesIndividually() throws {
+        let json = """
+        {"enabled": true, "preset": "futurePreset", "customMouseAction": "doubleTap",
+         "customInput": {"kind": "keyboard", "code": 40, "modifiers": ["Control", "Option"], "keyLabel": "K"},
+         "additionalEnabled": true,
+         "additionalInput": {"kind": "keyboard", "code": 40, "modifiers": ["Hyper"], "keyLabel": "K"}}
+        """
+        let config = try JSONDecoder().decode(ActivationConfiguration.self, from: Data(json.utf8))
+        XCTAssertEqual(config.preset, .optionCommand)
+        XCTAssertEqual(config.customMouseAction, .move)
+        XCTAssertEqual(config.customInput, ActivationInput(code: 40, modifiers: [.control, .option], keyLabel: "K"))
+        XCTAssertNil(config.additionalInput, "An unknown modifier would change the chord's meaning")
+        XCTAssertTrue(config.additionalEnabled)
+        let legacyInput = try JSONDecoder().decode(ActivationInput.self, from: Data(#"{"code": 79}"#.utf8))
+        XCTAssertEqual(legacyInput, ActivationInput(code: 79))
+    }
 }

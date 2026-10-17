@@ -23,7 +23,7 @@ final class TabScrollInputTests: XCTestCase {
     }
 
     func testModifierConversionIgnoresCapsLockAndDeviceFlags() {
-        XCTAssertEqual(PaletteTabScrollInput.modifiers([.control, .capsLock, .numericPad, .function]), [.control])
-        XCTAssertEqual(PaletteTabScrollInput.modifiers([.command, .shift]), [.command, .shift])
+        XCTAssertEqual(InputModifiers.read(NSEvent.ModifierFlags([.control, .capsLock, .numericPad, .function])), [.control])
+        XCTAssertEqual(InputModifiers.read(NSEvent.ModifierFlags([.command, .shift])), [.command, .shift])
     }
 }
