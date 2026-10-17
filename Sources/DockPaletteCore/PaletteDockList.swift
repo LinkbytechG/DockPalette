@@ -47,6 +47,19 @@ extension PaletteConfiguration {
         return true
     }
 
+    public func showsDockRegion(_ region: PaletteGridRegion) -> Bool {
+        region == .running ? dockShowsRunning : dockShowsFixed
+    }
+
+    /// Shows or hides one DOCK-tab area. Returns false when it would leave both hidden.
+    @discardableResult
+    public mutating func setDockRegion(_ region: PaletteGridRegion, visible: Bool) -> Bool {
+        let other = region == .running ? dockShowsFixed : dockShowsRunning
+        guard visible || other else { return false }
+        if region == .running { dockShowsRunning = visible } else { dockShowsFixed = visible }
+        return true
+    }
+
     /// Leaving the Dock keeps exactly what the tab held, hand-added apps included.
     public mutating func stopFollowingDock() {
         guard followsDock else { return }

@@ -149,12 +149,18 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
     public var dockHidden: [String] = []
     /// Apps added by hand while following the Dock; they stay after the Dock's pinned apps.
     public var dockAdded: [LauncherItem] = []
+    /// Which DOCK-tab areas the panel shows. At least one stays on.
+    public var dockShowsFixed = true
+    public var dockShowsRunning = true
+    /// Switch to an English keyboard while the panel is open, restoring the previous input source after.
+    public var searchUsesEnglishInput = false
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, items, followsDock, shortcut, gestureEnabled, gestureChord, gestureOpeningMode, columnCount, activation
         case iconSize, iconSpacing, showsAppNames, rowCount, moduleOrder, placement, tabAppearances, dockFixedRows, dockRunningRows, theme
         case tabSwitching, searchScope, previousItems, hiddenModules, customModules, apps, dockHidden, dockAdded
+        case dockShowsFixed, dockShowsRunning, searchUsesEnglishInput
     }
 
     public func isModuleVisible(_ id: String) -> Bool { modules.contains { $0.id == id } }
@@ -238,5 +244,9 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
         apps = try values.decodeIfPresent(PaletteAppsConfiguration.self, forKey: .apps) ?? PaletteAppsConfiguration()
         dockHidden = values.lenient([String].self, forKey: .dockHidden) ?? []
         dockAdded = try values.decodeIfPresent([LauncherItem].self, forKey: .dockAdded) ?? []
+        dockShowsFixed = values.lenient(Bool.self, forKey: .dockShowsFixed) ?? true
+        dockShowsRunning = values.lenient(Bool.self, forKey: .dockShowsRunning) ?? true
+        if !dockShowsFixed && !dockShowsRunning { dockShowsFixed = true }
+        searchUsesEnglishInput = values.lenient(Bool.self, forKey: .searchUsesEnglishInput) ?? false
     }
 }

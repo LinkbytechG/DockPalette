@@ -24,6 +24,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
     private var configurationAtOpen: PaletteConfiguration?
     private var windowDrag: (frame: CGRect, pointer: CGPoint)?
     private var tabScroll = PaletteTabScroll()
+    private let inputSources = InputSourceSwitcher()
     var onOpenSettings: (() -> Void)?
     var onCancelGesture: (() -> Void)?
 
@@ -134,6 +135,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
         view.interaction.begin(moduleID: target, layout: app, mode: gesture ? config.gestureOpeningMode : nil, pointer: pointer, dockLayout: dockLayout)
         panel.makeKeyAndOrderFront(nil)
         focusSearch()
+        if config.searchUsesEnglishInput { inputSources.selectEnglish() }
     }
 
     private func presentations(config: PaletteConfiguration, pointer: CGPoint, visibleFrame: CGRect, position: PalettePosition)
@@ -183,6 +185,8 @@ final class PaletteController: NSObject, NSWindowDelegate {
         windowDrag = nil
         tabScroll.reset()
         panel.orderOut(nil)
+        // Before a launch, so the opened app gets the user's own input source back.
+        inputSources.restore()
         interaction.selectedID = nil
         onCancelGesture?()
     }

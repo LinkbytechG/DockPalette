@@ -59,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func configureMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "square.grid.3x3.fill", accessibilityDescription: "DockPalette")
+        statusItem.button?.image = DockPaletteMark.menuBarImage()
         statusItem.button?.toolTip = "DockPalette · 快捷启动"
         let menu = NSMenu()
         menu.addItem(withTitle: "显示快捷面板", action: #selector(togglePalette), keyEquivalent: "")

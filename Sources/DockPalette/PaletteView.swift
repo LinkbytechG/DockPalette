@@ -39,7 +39,7 @@ struct PaletteView: View {
 
     private var searchBar: some View {
         HStack(spacing: 12) {
-            Image(systemName: "square.grid.3x3.fill").font(.system(size: 22)).foregroundStyle(.teal)
+            DockPaletteLogo(size: 28)
                 .frame(width: 30, height: 36)
                 .overlay(WindowDragHandle())
             HStack(spacing: 6) {
@@ -137,7 +137,10 @@ struct PaletteView: View {
     private var footer: some View {
         HStack(spacing: 8) {
             Text("DockPalette").font(.system(size: 13, weight: .semibold, design: .rounded))
-            Text(interaction.isSplit ? "\(results.count) 固定 · \(interaction.runningFilteredItems.count) 运行" : interaction.isGlobalSearching ? "\(results.count) 个结果 · 全局" : "\(results.count)").font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
+            Text(interaction.isSplit ? "\(results.count) 固定 · \(interaction.runningFilteredItems.count) 运行"
+                 : interaction.isGlobalSearching ? "\(results.count) 个结果 · 全局"
+                 : interaction.moduleID == PaletteModules.dock ? "\(results.count) \(interaction.showsOnlyRunning ? "运行" : "固定")"
+                 : "\(results.count)").font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
             Spacer(minLength: 4)
             Text(interaction.opensOnRelease ? "移动选择 · 松键打开" : "点击打开 · 双指滑动 / 拖动翻页")
                 .font(.system(size: 10)).foregroundStyle(.secondary)

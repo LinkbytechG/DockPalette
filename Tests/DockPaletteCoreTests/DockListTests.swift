@@ -53,6 +53,30 @@ final class DockListTests: XCTestCase {
         XCTAssertEqual(config.items, [a, extra])
     }
 
+    func testOneDockAreaAlwaysStaysShown() throws {
+        var config = PaletteConfiguration()
+        XCTAssertTrue(config.showsDockRegion(.primary) && config.showsDockRegion(.running))
+        XCTAssertTrue(config.setDockRegion(.running, visible: false))
+        XCTAssertFalse(config.setDockRegion(.primary, visible: false), "The last shown area stays")
+        XCTAssertTrue(config.dockShowsFixed)
+        XCTAssertTrue(config.setDockRegion(.running, visible: true))
+        XCTAssertTrue(config.setDockRegion(.primary, visible: false))
+        XCTAssertFalse(config.showsDockRegion(.primary))
+        XCTAssertFalse(config.searchUsesEnglishInput, "English input is opt-in")
+        config.searchUsesEnglishInput = true
+        XCTAssertEqual(try JSONDecoder().decode(PaletteConfiguration.self, from: JSONEncoder().encode(config)), config)
+
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(PaletteConfiguration())) as? [String: Any])
+        for key in ["dockShowsFixed", "dockShowsRunning", "searchUsesEnglishInput"] { object.removeValue(forKey: key) }
+        let older = try JSONDecoder().decode(PaletteConfiguration.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertTrue(older.dockShowsFixed && older.dockShowsRunning)
+        XCTAssertFalse(older.searchUsesEnglishInput)
+        object["dockShowsFixed"] = false
+        object["dockShowsRunning"] = false
+        let edited = try JSONDecoder().decode(PaletteConfiguration.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertTrue(edited.dockShowsFixed, "A file that hides both areas still shows the fixed list")
+    }
+
     func testOlderFilesAndRoundTripsKeepTheDockList() throws {
         var config = PaletteConfiguration()
         config.items = [a, b]

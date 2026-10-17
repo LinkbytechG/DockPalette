@@ -360,6 +360,14 @@ final class ApplicationStore: ObservableObject {
     }
 
     func setDockItemHidden(_ item: LauncherItem, hidden: Bool) { update { $0.setDockItem(item.id, hidden: hidden) } }
+
+    func setDockRegion(_ region: PaletteGridRegion, visible: Bool) {
+        var applied = false
+        update { applied = $0.setDockRegion(region, visible: visible) }
+        if !applied { message = "固定应用和运行中至少要显示一个。" }
+    }
+
+    func setSearchUsesEnglishInput(_ value: Bool) { set(\.searchUsesEnglishInput, value) }
     func isDockItemHidden(_ item: LauncherItem) -> Bool { configuration.isDockItemHidden(item) }
     func canRemoveDockItem(_ item: LauncherItem) -> Bool { configuration.canRemoveDockItem(item) }
 

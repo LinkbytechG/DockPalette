@@ -194,6 +194,54 @@ final class AppsAndTabsStoreTests: XCTestCase {
         XCTAssertEqual(value.filteredItems, [hiddenPinned])
     }
 
+    @MainActor func testADockWithOneAreaShowsItAcrossThePanel() {
+        let pinned = LauncherItem(name: "Pinned App", path: "/Apps/Pinned.app", bundleIdentifier: "test.pinned")
+        let other = LauncherItem(name: "Other App", path: "/Apps/Other.app", bundleIdentifier: "test.other")
+        let value = PaletteInteraction()
+        value.replaceIndex([pinned], moduleID: PaletteModules.dock)
+        value.replaceIndex([pinned, other], moduleID: PaletteModules.running)
+        value.replaceIndex([], moduleID: PaletteModules.apps)
+        let layout = PaletteLayout.pagedPresentation(pointer: .zero, visibleFrame: .init(x: 0, y: 0, width: 1200, height: 1000),
+                                                     columns: 5, rows: 6, iconSize: 46, iconSpacing: 8, showsAppNames: true)
+        value.begin(moduleID: PaletteModules.dock, layout: layout, mode: nil, pointer: .zero)
+        XCTAssertTrue(value.isSplit)
+        XCTAssertEqual(value.runningFilteredItems, [other])
+
+        value.updateDockSections(fixed: true, running: false)
+        XCTAssertFalse(value.isSplit)
+        XCTAssertEqual(value.filteredItems, [pinned])
+        XCTAssertTrue(value.runningFilteredItems.isEmpty)
+        XCTAssertEqual(value.rows, value.dockLayout.searchRows, "The single area uses the whole panel height")
+
+        value.updateDockSections(fixed: false, running: true)
+        XCTAssertTrue(value.showsOnlyRunning)
+        XCTAssertEqual(value.filteredItems, [pinned, other], "With nothing pinned above, every running app is listed")
+        value.replaceIndex([pinned, other, Self.extra], moduleID: PaletteModules.running)
+        XCTAssertEqual(value.filteredItems, [pinned, other, Self.extra])
+        value.updateQuery("Other")
+        XCTAssertEqual(value.filteredItems, [other])
+
+        value.updateDockSections(fixed: false, running: false)
+        XCTAssertTrue(value.showsFixedSection, "Hiding both areas falls back to the fixed list")
+        value.updateDockSections(fixed: true, running: true)
+        XCTAssertTrue(value.isSplit)
+    }
+
+    @MainActor func testDockAreaSwitchesPersistAndRefuseHidingBoth() async throws {
+        let store = makeStore(Catalog())
+        try await settle(store)
+        store.setDockRegion(.running, visible: false)
+        XCTAssertFalse(store.configuration.dockShowsRunning)
+        store.message = nil
+        store.setDockRegion(.primary, visible: false)
+        XCTAssertTrue(store.configuration.dockShowsFixed)
+        XCTAssertTrue(store.message?.contains("至少要显示一个") == true)
+        store.setSearchUsesEnglishInput(true)
+        store.flushPendingSave()
+        XCTAssertFalse(try saved().dockShowsRunning)
+        XCTAssertTrue(try saved().searchUsesEnglishInput)
+    }
+
     @MainActor func testGlobalSearchFindsHiddenAppsAndHiddenTabsWhileTheirTabsDoNot() {
         let shown = LauncherItem(name: "Shown App", path: "/Apps/Shown.app", bundleIdentifier: "test.shown")
         let hidden = LauncherItem(name: "Hidden App", path: "/Apps/Hidden.app", bundleIdentifier: "test.hidden")

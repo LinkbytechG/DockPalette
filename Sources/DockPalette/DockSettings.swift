@@ -48,6 +48,13 @@ struct DockSettings: View {
                     Text("独立维护").tag(false)
                 }.labelsHidden().pickerStyle(.segmented).fixedSize()
                 Spacer()
+                Text("面板显示").foregroundStyle(.secondary)
+                Toggle("固定应用", isOn: regionBinding(.primary)).toggleStyle(.switch).controlSize(.small).fixedSize()
+                    .disabled(store.configuration.dockShowsFixed && !store.configuration.dockShowsRunning)
+                    .help("在 DOCK 标签中显示固定应用区域")
+                Toggle("运行中", isOn: regionBinding(.running)).toggleStyle(.switch).controlSize(.small).fixedSize()
+                    .disabled(store.configuration.dockShowsRunning && !store.configuration.dockShowsFixed)
+                    .help("在 DOCK 标签中显示运行中的应用区域")
             }
             HStack {
                 TextField("查找应用", text: $search).textFieldStyle(.roundedBorder)
@@ -81,7 +88,7 @@ struct DockSettings: View {
             if store.dockList.all.isEmpty {
                 Text("还没有应用。点击“添加应用”，或改为跟随 Dock。").foregroundStyle(.secondary)
             }
-            Text("面板的 DOCK 标签上方显示这个列表，下方显示未固定的运行应用（现在 \(store.unfixedRunningItems.count) 个），重复项只留在上方；隐藏的应用运行时显示在下方。隐藏的应用全局搜索仍能找到。两个区域分别翻页，行数在“面板布局”中设置。")
+            Text("面板的 DOCK 标签上方显示这个列表，下方显示未固定的运行应用（现在 \(store.unfixedRunningItems.count) 个），重复项只留在上方；隐藏的应用运行时显示在下方，全局搜索仍能找到。“面板显示”可以关掉其中一个区域（至少保留一个），剩下的区域占满整个面板；只显示运行中时，固定的应用正在运行也会列出。行数在“面板布局”中设置。")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(16)
@@ -103,6 +110,10 @@ struct DockSettings: View {
         } message: {
             Text("列表将换回最近一次同步前的 \(store.previousItems?.count ?? 0) 个应用，并改为独立维护。当前列表会保存，可以再换回来。")
         }
+    }
+
+    private func regionBinding(_ region: PaletteGridRegion) -> Binding<Bool> {
+        Binding(get: { store.configuration.showsDockRegion(region) }, set: { store.setDockRegion(region, visible: $0) })
     }
 
     private func itemRow(_ item: LauncherItem, index: Int) -> some View {

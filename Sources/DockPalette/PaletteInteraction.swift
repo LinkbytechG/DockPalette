@@ -38,7 +38,12 @@ final class PaletteInteraction: ObservableObject {
     private var suppressLaunchUntil = Date.distantPast
     var capacity: Int { capacity(in: activeRegion) }
     var isGlobalSearching: Bool { searchScope.searchesGlobally(query: query) }
-    var isSplit: Bool { moduleID == PaletteModules.dock && !isGlobalSearching }
+    /// DOCK-tab areas the user shows; with one of them off, DOCK is a single grid like APP.
+    @Published private(set) var showsFixedSection = true
+    @Published private(set) var showsRunningSection = true
+    var isSplit: Bool { moduleID == PaletteModules.dock && !isGlobalSearching && showsFixedSection && showsRunningSection }
+    /// Only the running area is shown, so the single DOCK grid lists every running app.
+    var showsOnlyRunning: Bool { moduleID == PaletteModules.dock && !showsFixedSection }
     func items(in region: PaletteGridRegion) -> [LauncherItem] { region == .running ? runningFilteredItems : filteredItems }
     func page(in region: PaletteGridRegion) -> Int { region == .running ? runningPage : page }
     func capacity(in region: PaletteGridRegion) -> Int {
@@ -76,6 +81,9 @@ final class PaletteInteraction: ObservableObject {
         store.$configuration.map(\.searchScope).removeDuplicates().sink { [weak self] scope in
             self?.updateSearchScope(scope)
         }.store(in: &subscriptions)
+        store.$configuration.map { [$0.dockShowsFixed, $0.dockShowsRunning] }.removeDuplicates().sink { [weak self] shown in
+            self?.updateDockSections(fixed: shown[0], running: shown[1])
+        }.store(in: &subscriptions)
     }
 
     private func index(_ items: [LauncherItem]) -> AppSearchIndex {
@@ -96,7 +104,20 @@ final class PaletteInteraction: ObservableObject {
         if moduleID == PaletteModules.dock || moduleID == PaletteModules.running {
             indexes[PaletteModules.running] = index(RunningAppList.excludingFixed(allRunningItems, fixed: fixedItems))
         }
-        if isGlobalSearching || moduleID == self.moduleID || (isSplit && moduleID == PaletteModules.running) { refreshResults() }
+        if isGlobalSearching || moduleID == self.moduleID || (self.moduleID == PaletteModules.dock && moduleID == PaletteModules.running) {
+            refreshResults()
+        }
+    }
+
+    func updateDockSections(fixed: Bool, running: Bool) {
+        let next = (fixed || running) ? (fixed, running) : (true, false)
+        guard next != (showsFixedSection, showsRunningSection) else { return }
+        showsFixedSection = next.0
+        showsRunningSection = next.1
+        configureGrid()
+        resetSelection()
+        refreshResults()
+        presentationID = UUID()
     }
 
     /// Custom tabs search like any other source, hidden ones included in a global search.
@@ -122,6 +143,9 @@ final class PaletteInteraction: ObservableObject {
             items = LauncherItem.unique(PaletteModules.applicationSearchSources(custom: customModuleIDs).flatMap {
                 $0 == PaletteModules.running ? globalRunningIndex.filter(query: query) : globalIndexes[$0]?.filter(query: query) ?? []
             })
+        } else if showsOnlyRunning {
+            // Nothing is pinned above, so no running app is a duplicate.
+            items = globalRunningIndex.filter(query: query)
         } else {
             items = indexes[moduleID]?.filter(query: query) ?? []
         }
@@ -138,7 +162,7 @@ final class PaletteInteraction: ObservableObject {
     private func configureGrid() {
         let isDock = moduleID == PaletteModules.dock
         let nextMetrics = isDock ? dockLayout.metrics : fullMetrics
-        let nextRows = isDock ? (isGlobalSearching ? dockLayout.searchRows : dockLayout.fixedRows) : fullRows
+        let nextRows = isDock ? (isSplit ? dockLayout.fixedRows : dockLayout.searchRows) : fullRows
         if metrics != nextMetrics { metrics = nextMetrics }
         if rows != nextRows { rows = nextRows }
     }

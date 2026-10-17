@@ -18,8 +18,7 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                Image(systemName: "square.grid.3x3.fill").font(.system(size: 30)).foregroundStyle(.teal)
-                    .frame(width: 58, height: 58).background(Color.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 15))
+                DockPaletteLogo(size: 58)
                 VStack(alignment: .leading, spacing: 5) {
                     Text("DockPalette").font(.system(size: 25, weight: .bold, design: .rounded))
                     Text("常用应用，随手可达。").font(.system(size: 12)).foregroundStyle(.secondary)
@@ -289,6 +288,12 @@ struct SettingsView: View {
             Section {
                 ThemeSettings(store: store)
             } header: { Text("主题设置") }
+            Section {
+                Toggle("打开面板时切换到英文输入法", isOn: Binding(get: { store.configuration.searchUsesEnglishInput },
+                                                         set: store.setSearchUsesEnglishInput))
+                Text("打开面板时切换到最近用过的英文键盘（例如 ABC），搜索框直接输入英文；面板关闭后恢复原来的输入法。面板打开期间仍可以用 Control + 空格切换输入法。")
+                    .font(.caption).foregroundStyle(.secondary)
+            } header: { Text("搜索输入法") }
             Section {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("DockPalette \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "开发版")")

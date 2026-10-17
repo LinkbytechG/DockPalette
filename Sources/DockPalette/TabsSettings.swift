@@ -97,8 +97,12 @@ struct TabsSettings: View {
             Text(module.summary).lineLimit(1)
             if module.id == configuration.modules.first?.id { Text("默认打开").font(.caption).foregroundStyle(theme.color) }
             if !module.isBuiltIn {
-                Button("编辑…") { editing = EditorTarget(moduleID: module.id) }.buttonStyle(.borderless)
-                Button("删除") { confirmDelete = module }.buttonStyle(.borderless).foregroundStyle(.red)
+                Button { editing = EditorTarget(moduleID: module.id) } label: { Label("编辑", systemImage: "pencil") }
+                    .buttonStyle(.borderedProminent).tint(theme.color).controlSize(.small)
+                    .help("修改名称和应用").accessibilityLabel("编辑 \(module.title) 标签")
+                Button(role: .destructive) { confirmDelete = module } label: { Label("删除", systemImage: "trash") }
+                    .buttonStyle(.bordered).controlSize(.small)
+                    .help("删除这个标签，不卸载应用").accessibilityLabel("删除 \(module.title) 标签")
             }
             Spacer()
             Button { store.moveModule(module.id, offset: -1) } label: { Image(systemName: "arrow.up") }
