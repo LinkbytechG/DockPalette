@@ -7,20 +7,28 @@ enum DockPaletteMark {
     static let background = 0x14232B
     /// Top row first.
     static let tiles = [[0x4FC3BE, 0x2B6F73, 0x1F4A50], [0x2B6F73, 0x4FC3BE, 0x2B6F73], [0x1F4A50, 0x2B6F73, 0xD9822B]]
-    /// Menu bar icons are monochrome templates, so the tones become opacities and the orange square stays solid.
-    static let templateAlphas: [[CGFloat]] = [[1, 0.6, 0.35], [0.6, 1, 0.6], [0.35, 0.6, 1]]
 
     static func color(_ hex: Int) -> Color {
         Color(.sRGB, red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255,
               blue: Double(hex & 0xFF) / 255, opacity: 1)
     }
 
+    static func nsColor(_ hex: Int) -> NSColor {
+        NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
+                blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+
+    /// The full-color logo for the menu bar, with the app icon's proportions. Not a template,
+    /// so it keeps its colors on light and dark menu bars like the app icon.
     static func menuBarImage(size: CGFloat = 18) -> NSImage {
         let image = NSImage(size: NSSize(width: size, height: size), flipped: true) { rect in
-            let tile = rect.width * 0.25, gap = rect.width * 0.08, origin = (rect.width - 3 * tile - 2 * gap) / 2
-            for (row, alphas) in templateAlphas.enumerated() {
-                for (column, alpha) in alphas.enumerated() {
-                    NSColor.black.withAlphaComponent(alpha).setFill()
+            let scale = rect.width / 864
+            nsColor(background).setFill()
+            NSBezierPath(roundedRect: rect, xRadius: 195 * scale, yRadius: 195 * scale).fill()
+            let tile = 172 * scale, gap = 52 * scale, origin = (rect.width - 3 * tile - 2 * gap) / 2
+            for (row, colors) in tiles.enumerated() {
+                for (column, hex) in colors.enumerated() {
+                    nsColor(hex).setFill()
                     let square = NSRect(x: origin + CGFloat(column) * (tile + gap), y: origin + CGFloat(row) * (tile + gap),
                                         width: tile, height: tile)
                     NSBezierPath(roundedRect: square, xRadius: tile / 4, yRadius: tile / 4).fill()
@@ -28,7 +36,7 @@ enum DockPaletteMark {
             }
             return true
         }
-        image.isTemplate = true
+        image.isTemplate = false
         image.accessibilityDescription = "DockPalette"
         return image
     }
