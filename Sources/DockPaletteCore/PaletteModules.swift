@@ -87,8 +87,23 @@ public enum PaletteModules {
         return normalizedOrder(order + custom.map(\.id)).compactMap { id in available.first { $0.id == id } }
     }
 
+    /// The rail's first tab starts below the search bar; tabs are stacked with a fixed gap.
+    public static let tabRailTop: Double = 72
+    public static let tabSpacing: Double = 6
+
     public static func tabHeight(availableHeight: Double, count: Int) -> Double {
-        min(84, max(24, (availableHeight - 84 - Double(max(0, count - 1)) * 6) / Double(max(1, count))))
+        min(84, max(24, (availableHeight - 84 - Double(max(0, count - 1)) * tabSpacing) / Double(max(1, count))))
+    }
+
+    /// The tab under a point in AppKit window coordinates (bottom-left origin), matching the rail PaletteView draws.
+    public static func tabIndex(at point: CGPoint, size: CGSize, count: Int) -> Int? {
+        guard count > 0, point.x >= size.width - PaletteLayout.tabRailWidth, point.x < size.width else { return nil }
+        let fromTop = Double(size.height - point.y) - tabRailTop
+        let height = tabHeight(availableHeight: Double(size.height), count: count)
+        guard fromTop >= 0 else { return nil }
+        let index = Int(fromTop / (height + tabSpacing))
+        guard index < count, fromTop - Double(index) * (height + tabSpacing) < height else { return nil }
+        return index
     }
 }
 

@@ -73,11 +73,16 @@ public struct PalettePageMotion: Sendable {
         position = Self.resisted(rawPosition, lower: lower, upper: upper)
     }
 
+    /// A turn commits past 28% of the page, capped in points so a wide panel (16 columns is about
+    /// 1440 points) still turns with an ordinary mouse drag instead of depending on release speed.
+    public static let maxCommitDistance = 140.0
+
     public mutating func release(velocity: Double, width: Double, pageCount: Int, at time: Double, cancelled: Bool = false) {
         guard isDragging, width > 0 else { return }
         let pageVelocity = min(8, max(-8, -velocity / width))
         let projected = rawPosition + pageVelocity * 0.18
-        let delta = projected > Double(dragPage) + 0.28 ? 1 : projected < Double(dragPage) - 0.28 ? -1 : 0
+        let threshold = min(0.28, Self.maxCommitDistance / width)
+        let delta = projected > Double(dragPage) + threshold ? 1 : projected < Double(dragPage) - threshold ? -1 : 0
         targetPage = Self.bounded(dragPage + (cancelled ? 0 : delta), pageCount)
         let lower = Double(max(0, dragPage - 1))
         let upper = Double(min(max(0, pageCount - 1), dragPage + 1))

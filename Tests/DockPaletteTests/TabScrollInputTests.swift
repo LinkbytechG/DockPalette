@@ -20,6 +20,19 @@ final class TabScrollInputTests: XCTestCase {
         XCTAssertEqual(PaletteTabScrollInput.receive(other, configuration: custom, tracker: &tracker), .switchTab(1))
         custom.scrollEnabled = false
         XCTAssertEqual(PaletteTabScrollInput.receive(other, configuration: custom, tracker: &tracker), .passThrough)
+
+        var plain = PaletteTabSwitching()
+        plain.scrollWithoutModifiers = true
+        plain.scrollModifiers = []
+        raw.flags = []
+        let unmodified = try XCTUnwrap(NSEvent(cgEvent: raw))
+        tracker.reset()
+        XCTAssertEqual(PaletteTabScrollInput.receive(unmodified, configuration: plain, tracker: &tracker), .switchTab(1))
+        XCTAssertEqual(PaletteTabScrollInput.receive(unmodified, configuration: .init(), tracker: &tracker), .passThrough)
+        let sideways = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 0, wheel2: -1, wheel3: 0))
+        tracker.reset()
+        XCTAssertEqual(PaletteTabScrollInput.receive(try XCTUnwrap(NSEvent(cgEvent: sideways)), configuration: plain, tracker: &tracker),
+                       .passThrough, "Horizontal wheels keep paging")
     }
 
     func testModifierConversionIgnoresCapsLockAndDeviceFlags() {

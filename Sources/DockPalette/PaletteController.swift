@@ -7,12 +7,17 @@ private final class LauncherPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
+/// The panel never activates the app, so like a menu every click acts at once instead of only focusing.
+private final class PaletteHostingView: NSHostingView<PaletteView> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 @MainActor
 final class PaletteController: NSObject, NSWindowDelegate {
     private let store: ApplicationStore
     private struct ModuleView {
         let interaction: PaletteInteraction
-        let hosting: NSHostingView<PaletteView>
+        let hosting: PaletteHostingView
     }
     private var moduleViews: [String: ModuleView] = [:]
     private var activeModuleID = PaletteModules.dock
@@ -23,6 +28,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
     private var localMonitor: Any?
     private var configurationAtOpen: PaletteConfiguration?
     private var windowDrag: (frame: CGRect, pointer: CGPoint)?
+    private var tabPress = false
     private var tabScroll = PaletteTabScroll()
     private let inputSources = InputSourceSwitcher()
     var onOpenSettings: (() -> Void)?
@@ -75,7 +81,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
         interaction.select = { [weak self] item in self?.launch(item) }
         interaction.requestModule = { [weak self] module in self?.activateModule(module) }
         interaction.requestSearchFocus = { [weak self] in self?.focusSearch() }
-        let hosting = NSHostingView(rootView: PaletteView(store: store, interaction: interaction) { [weak self] in
+        let hosting = PaletteHostingView(rootView: PaletteView(store: store, interaction: interaction) { [weak self] in
             self?.dismiss()
             self?.onOpenSettings?()
         })
@@ -127,6 +133,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
         guard let screen = config.placement.resolvedDisplay(in: store.displays, pointer: pointer) else { return }
         configurationAtOpen = config
         tabScroll.reset()
+        tabPress = false
         let (app, dock, dockLayout) = presentations(config: config, pointer: pointer, visibleFrame: screen.visibleFrame,
                                                     position: config.placement.resolvedPosition(on: screen, pointer: pointer))
         activeModuleID = target
@@ -183,6 +190,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
     func dismiss() {
         guard panel.isVisible else { return }
         windowDrag = nil
+        tabPress = false
         tabScroll.reset()
         panel.orderOut(nil)
         // Before a launch, so the opened app gets the user's own input source back.
@@ -214,6 +222,19 @@ final class PaletteController: NSObject, NSWindowDelegate {
                 cycleModule(delta)
                 return nil
             }
+        }
+        if event.type == .leftMouseDown, event.window === panel,
+           let index = PaletteModules.tabIndex(at: event.locationInWindow, size: panel.frame.size,
+                                               count: store.configuration.modules.count) {
+            // Switch on press here rather than in SwiftUI, so no first-click focus rule or held
+            // Control (a context click) can swallow it. The matching drag/up events are consumed too.
+            tabPress = true
+            activateModule(store.configuration.modules[index].id)
+            return nil
+        }
+        if tabPress, event.type == .leftMouseDragged || event.type == .leftMouseUp {
+            if event.type == .leftMouseUp { tabPress = false }
+            return nil
         }
         if event.type == .leftMouseDown, event.window === panel,
            PaletteWindowDrag.canStart(at: event.locationInWindow, size: panel.frame.size) {

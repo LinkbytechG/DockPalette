@@ -56,6 +56,22 @@ final class RunningAppsTests: XCTestCase {
         XCTAssertEqual(PaletteModules.tabHeight(availableHeight: 550, count: 3), 84)
     }
 
+    func testTabHitAreasMatchTheDrawnRail() {
+        // AppKit coordinates: y grows upwards. Three 84-point tabs start 72 points below the top.
+        let size = CGSize(width: 600, height: 700)
+        func point(x: Double = 580, fromTop: Double) -> CGPoint { CGPoint(x: x, y: 700 - fromTop) }
+        XCTAssertNil(PaletteModules.tabIndex(at: point(fromTop: 60), size: size, count: 3), "Beside the search bar")
+        XCTAssertEqual(PaletteModules.tabIndex(at: point(fromTop: 73), size: size, count: 3), 0)
+        XCTAssertEqual(PaletteModules.tabIndex(at: point(fromTop: 155), size: size, count: 3), 0)
+        XCTAssertNil(PaletteModules.tabIndex(at: point(fromTop: 159), size: size, count: 3), "The gap between tabs")
+        XCTAssertEqual(PaletteModules.tabIndex(at: point(fromTop: 162), size: size, count: 3), 1)
+        XCTAssertEqual(PaletteModules.tabIndex(at: point(fromTop: 300), size: size, count: 3), 2)
+        XCTAssertNil(PaletteModules.tabIndex(at: point(fromTop: 340), size: size, count: 3), "Below the last tab")
+        XCTAssertEqual(PaletteModules.tabIndex(at: point(x: 557, fromTop: 100), size: size, count: 3), 0)
+        XCTAssertNil(PaletteModules.tabIndex(at: point(x: 555, fromTop: 100), size: size, count: 3), "Inside the grid card")
+        XCTAssertNil(PaletteModules.tabIndex(at: point(fromTop: 100), size: size, count: 0))
+    }
+
     func testExclusionUsesBundleIdentityOrStandardizedPathAndKeepsOtherOrder() {
         let fixed = LauncherItem(name: "Pinned", path: "/Applications/Pinned.app", bundleIdentifier: "test.pinned")
         let moved = LauncherItem(name: "Renamed", path: "/New/Pinned.app", bundleIdentifier: "test.pinned")

@@ -62,8 +62,9 @@ struct TrackpadPagingView: NSViewRepresentable {
         }
 
         private func handle(_ event: NSEvent) -> NSEvent? {
-            // Leave the configured chord to the panel-wide tab handler regardless of monitor order.
-            if tabSwitching.matches(InputModifiers.read(event.modifierFlags)) {
+            // Leave a configured chord to the panel-wide tab handler regardless of monitor order.
+            // Plain-scroll switching only claims vertical scrolls, so horizontal paging continues here.
+            if tabSwitching.reservesScroll && tabSwitching.matches(InputModifiers.read(event.modifierFlags)) {
                 if tracker.isHorizontal { update?(.finished(.init(cancelled: true))) }
                 reset()
                 return event

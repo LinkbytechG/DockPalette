@@ -16,6 +16,16 @@ struct TabsSettings: View {
 
     private var configuration: PaletteConfiguration { store.configuration }
 
+    private var tabSwitchingSummary: String {
+        let switching = configuration.tabSwitching
+        let common = "仅在面板内生效，方向和系统滚动方向一致（像滚动列表：内容往上走选下一个标签），首尾循环；一次连续滚动只切换一次。"
+        if switching.scrollWithoutModifiers {
+            return "直接上下滚动即可切换标签，左右滑动和拖动仍用来翻页。" + common
+        }
+        if switching.scrollModifiers.isEmpty { return "至少选择一个组合键或“无需按键”，滚轮切换才会生效。" }
+        return "默认 Control＋滚轮。" + common + "Tab 仍选择图标，Control＋Tab 切换标签。"
+    }
+
     var body: some View {
         Form {
             Section {
@@ -42,16 +52,24 @@ struct TabsSettings: View {
                 Text(configuration.searchScope.summary).font(.caption).foregroundStyle(.secondary)
             } header: { Text("搜索") }
             Section {
-                Toggle("按住组合键滚动鼠标，切换侧边标签", isOn: Binding(
+                Toggle("滚动鼠标切换侧边标签", isOn: Binding(
                     get: { configuration.tabSwitching.scrollEnabled },
                     set: { value in store.updateTabSwitching { $0.scrollEnabled = value } }))
                 HStack(spacing: 8) {
-                    Text("按住").foregroundStyle(.secondary)
+                    Text("组合").foregroundStyle(.secondary)
+                    Toggle("无需按键", isOn: Binding(
+                        get: { configuration.tabSwitching.scrollWithoutModifiers },
+                        set: { enabled in store.updateTabSwitching {
+                            $0.scrollWithoutModifiers = enabled
+                            if enabled { $0.scrollModifiers.removeAll() }
+                        } }))
+                        .toggleStyle(.button).controlSize(.small)
+                        .accessibilityLabel("标签滚轮无需按键")
                     ForEach(GestureModifier.allCases, id: \.self) { modifier in
                         Toggle(modifier.rawValue, isOn: Binding(
                             get: { configuration.tabSwitching.scrollModifiers.contains(modifier) },
                             set: { enabled in store.updateTabSwitching {
-                                if enabled { $0.scrollModifiers.insert(modifier) }
+                                if enabled { $0.scrollModifiers.insert(modifier); $0.scrollWithoutModifiers = false }
                                 else { $0.scrollModifiers.remove(modifier) }
                             } }))
                             .toggleStyle(.button).controlSize(.small)
@@ -60,10 +78,7 @@ struct TabsSettings: View {
                     Text("＋ 滚轮").foregroundStyle(.secondary)
                     Spacer(minLength: 0)
                 }.disabled(!configuration.tabSwitching.scrollEnabled)
-                Text(configuration.tabSwitching.scrollModifiers.isEmpty
-                     ? "至少选择一个组合键后，滚轮切换才会生效。"
-                     : "默认 Control＋滚轮。仅在面板内生效：向上选上一个标签，向下选下一个，首尾循环；一次连续滚动只切换一次。Tab 仍选择图标，Control＋Tab 切换标签。")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(tabSwitchingSummary).font(.caption).foregroundStyle(.secondary)
             } header: { Text("标签切换") }
             Section {
                 ForEach(configuration.allModules) { module in

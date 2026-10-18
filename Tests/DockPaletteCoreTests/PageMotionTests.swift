@@ -81,6 +81,23 @@ final class PageMotionTests: XCTestCase {
         XCTAssertGreaterThan(fast.sample(at: 1.1).position, 0.1)
     }
 
+    func testWidePagesTurnAfterTheSameMouseDistanceAsNormalOnes() {
+        func released(_ translation: Double, width: Double) -> Int {
+            var motion = PalettePageMotion()
+            motion.beginDrag(at: 0, pageCount: 3)
+            motion.drag(translation: translation, width: width, pageCount: 3)
+            motion.release(velocity: 0, width: width, pageCount: 3, at: 1)
+            return motion.targetPage
+        }
+        // 16 columns: a slow 400-point drag used to fall short of 28% (403 points) and snap back.
+        XCTAssertEqual(released(-400, width: 1440), 1)
+        XCTAssertEqual(released(-150, width: 1440), 1)
+        XCTAssertEqual(released(-120, width: 1440), 0, "Short drags still return")
+        // The default five-column page keeps its 28% threshold (132 points).
+        XCTAssertEqual(released(-120, width: 472), 0)
+        XCTAssertEqual(released(-140, width: 472), 1)
+    }
+
     func testReversingOrCancellingReturnsToOriginalPage() {
         var motion = drag(-240, page: 1)
         motion.drag(translation: -30, width: 600, pageCount: 5)

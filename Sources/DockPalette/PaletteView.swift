@@ -67,8 +67,9 @@ struct PaletteView: View {
     private var tabRail: some View {
         GeometryReader { geometry in
             let height = PaletteModules.tabHeight(availableHeight: geometry.size.height, count: store.configuration.modules.count)
-            VStack(spacing: 6) {
+            VStack(spacing: PaletteModules.tabSpacing) {
                 ForEach(store.configuration.modules) { tab in
+                    // PaletteController switches on mouse-down; the button keeps VoiceOver and keyboard access.
                     Button { interaction.requestModule?(tab.id) } label: {
                         PaletteTabLabel(title: tab.title,
                                         appearance: store.configuration.tabAppearances[tab.id] ?? PaletteTabAppearance(),
@@ -78,7 +79,7 @@ struct PaletteView: View {
                     .accessibilityValue(interaction.moduleID == tab.id ? "已选中" : "")
                     .help(tab.summary)
                 }
-            }.padding(.top, 72)
+            }.padding(.top, PaletteModules.tabRailTop)
             .frame(width: PaletteLayout.tabRailWidth)
         }.frame(width: PaletteLayout.tabRailWidth)
     }
