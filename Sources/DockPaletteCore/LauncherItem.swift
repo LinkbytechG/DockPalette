@@ -154,13 +154,16 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
     public var dockShowsRunning = true
     /// Switch to an English keyboard while the panel is open, restoring the previous input source after.
     public var searchUsesEnglishInput = false
+    /// Show DockPalette's own icon in the Dock while it runs; clicking it summons the panel.
+    /// Off by default: the app normally lives in the menu bar only. Never touches the Dock's preferences.
+    public var showsDockIcon = false
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, items, followsDock, shortcut, gestureEnabled, gestureChord, gestureOpeningMode, columnCount, activation
         case iconSize, iconSpacing, showsAppNames, rowCount, moduleOrder, placement, tabAppearances, dockFixedRows, dockRunningRows, theme
         case tabSwitching, searchScope, previousItems, hiddenModules, customModules, apps, dockHidden, dockAdded
-        case dockShowsFixed, dockShowsRunning, searchUsesEnglishInput
+        case dockShowsFixed, dockShowsRunning, searchUsesEnglishInput, showsDockIcon
     }
 
     public func isModuleVisible(_ id: String) -> Bool { modules.contains { $0.id == id } }
@@ -248,5 +251,6 @@ public struct PaletteConfiguration: Codable, Equatable, Sendable {
         dockShowsRunning = values.lenient(Bool.self, forKey: .dockShowsRunning) ?? true
         if !dockShowsFixed && !dockShowsRunning { dockShowsFixed = true }
         searchUsesEnglishInput = values.lenient(Bool.self, forKey: .searchUsesEnglishInput) ?? false
+        showsDockIcon = values.lenient(Bool.self, forKey: .showsDockIcon) ?? false
     }
 }

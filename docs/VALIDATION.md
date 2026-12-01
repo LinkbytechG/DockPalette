@@ -1,5 +1,19 @@
 # 验证记录
 
+## 0.6.5：可选的 Dock 图标
+
+- `swift test --scratch-path ~/Library/Caches/DockPalette/swift`：178 项 XCTest 全部通过，无编译警告。新增覆盖：Dock 图标默认关闭，保存后读回一致，旧文件缺少该项或值损坏时按关闭处理。
+- `./scripts/build.sh`：0.6.5 / build 29 打包，`codesign --verify --strict` 通过。
+- 测试副本（独立数据目录，用辅助功能操作，不移动鼠标）：默认是只在菜单栏的辅助应用，Dock 里没有它；在“关于 → Dock 图标”打开开关后，立即变成普通应用，Dock 出现“DockPalette Test”，配置写入 `showsDockIcon: true`，设置窗口保持在前。关闭设置窗口、让 Claude 在前台后按 Dock 图标：第一次打开面板，第二次收起并把焦点还给 Claude，第三次再打开，按 Esc 收起后焦点同样回到 Claude。设置窗口开着时收起面板，焦点留在设置窗口。
+- 未验证：真实鼠标点击 Dock 图标（面板开着时先触发“点外面收起”，再由重新打开事件判断不再弹出）与 Dock 右键菜单。尝试用模拟点击验证时，主屏正全屏显示，Dock 收在屏幕下边缘外，辅助功能给出的图标位置落在下方 AU16T 屏幕的 VNC Viewer 窗口上，两次点击进了 VNC Viewer；已停止，改由用户实际试用。
+
+## 0.6.4：菜单栏菜单对不上图标时在鼠标下方弹出
+
+- `swift test --scratch-path ~/Library/Caches/DockPalette/swift`：177 项 XCTest 全部通过，无编译警告。新增覆盖：点在系统记录的图标上（含边缘）保留系统位置；记录停在屏幕右上角、点击在别处或另一块屏幕时，菜单在该屏菜单栏下方、鼠标下面打开；菜单栏高度按刘海屏和自动隐藏菜单栏计算。
+- `./scripts/build.sh`：0.6.4 / build 28 打包，`codesign --verify --strict` 通过。
+- 现象核实（只读）：用户日常 DockPalette 的菜单栏项被系统记录在主屏 x 2245～2269、y 3，正是屏幕右上角，菜单就从这里弹出。
+- 测试副本：用辅助功能按下菜单栏项（非鼠标操作，走系统路径），菜单在图标正下方打开（图标 x 1041，菜单窗口 x 1036、y 31），三项菜单正常，按 Esc 关闭。用临时测试（未提交）按兜底方式在主屏 x 1500 处打开菜单：菜单窗口左边在 1489、顶部 y 31，与系统菜单同高；最初顶部高出 5 点，已按菜单窗口上边距下移。真实点击被系统记错位置的图标，需要在日常使用中确认。
+
 ## 0.6.3：彩色菜单栏图标
 
 - `swift test --scratch-path ~/Library/Caches/DockPalette/swift`：174 项 XCTest 全部通过，无编译警告。

@@ -33,6 +33,9 @@ final class PaletteController: NSObject, NSWindowDelegate {
     private let inputSources = InputSourceSwitcher()
     var onOpenSettings: (() -> Void)?
     var onCancelGesture: (() -> Void)?
+    var onDismiss: (() -> Void)?
+    /// A click on the Dock icon first reaches the outside-click monitor; remember it so that click closes the panel.
+    private var outsideClickDismissal = Date.distantPast
 
     init(store: ApplicationStore) {
         self.store = store
@@ -56,7 +59,11 @@ final class PaletteController: NSObject, NSWindowDelegate {
         content.autoresizesSubviews = false
         panel.contentView = content
         globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            MainActor.assumeIsolated { self?.dismiss() }
+            MainActor.assumeIsolated {
+                guard let self, self.panel.isVisible else { return }
+                self.outsideClickDismissal = Date()
+                self.dismiss()
+            }
         }
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel, .leftMouseDown, .leftMouseDragged, .leftMouseUp, .rightMouseDown]) { [weak self] event in
             let consumed = MainActor.assumeIsolated {
@@ -113,6 +120,17 @@ final class PaletteController: NSObject, NSWindowDelegate {
 
     func toggle() {
         if panel.isVisible { dismiss() } else { show(gesture: false) }
+    }
+
+    /// Clicking the Dock icon toggles the panel. The same click already closed an open panel as an
+    /// outside click before the app is asked to reopen, so do not show it again right away.
+    /// Returns whether the panel is open afterwards.
+    @discardableResult
+    func toggleFromDock() -> Bool {
+        if panel.isVisible { dismiss(); return false }
+        guard Date().timeIntervalSince(outsideClickDismissal) > 0.5 else { return false }
+        show(gesture: false)
+        return panel.isVisible
     }
 
     func show(gesture: Bool, moduleID: String? = nil) {
@@ -197,6 +215,7 @@ final class PaletteController: NSObject, NSWindowDelegate {
         inputSources.restore()
         interaction.selectedID = nil
         onCancelGesture?()
+        onDismiss?()
     }
 
     func windowDidResignKey(_ notification: Notification) { dismiss() }

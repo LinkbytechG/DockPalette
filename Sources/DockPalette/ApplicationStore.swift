@@ -368,6 +368,7 @@ final class ApplicationStore: ObservableObject {
     }
 
     func setSearchUsesEnglishInput(_ value: Bool) { set(\.searchUsesEnglishInput, value) }
+    func setShowsDockIcon(_ value: Bool) { set(\.showsDockIcon, value) }
     func isDockItemHidden(_ item: LauncherItem) -> Bool { configuration.isDockItemHidden(item) }
     func canRemoveDockItem(_ item: LauncherItem) -> Bool { configuration.canRemoveDockItem(item) }
 

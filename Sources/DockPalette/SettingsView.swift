@@ -295,6 +295,12 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("搜索输入法") }
             Section {
+                Toggle("在 Dock 显示 DockPalette 图标", isOn: Binding(get: { store.configuration.showsDockIcon },
+                                                                set: store.setShowsDockIcon))
+                Text("打开后，DockPalette 运行时在 Dock 显示图标：点击图标呼出快捷面板，再点一次收起；右键图标可打开设置。这里只显示本应用自己的图标，不修改系统 Dock 的设置。想让图标在退出后也留在 Dock，可在图标的右键菜单中选“选项 → 在程序坞中保留”。")
+                    .font(.caption).foregroundStyle(.secondary)
+            } header: { Text("Dock 图标") }
+            Section {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("DockPalette \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "开发版")")
                         .font(.title2.weight(.semibold))

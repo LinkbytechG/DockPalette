@@ -94,3 +94,43 @@ final class PlacementTests: XCTestCase {
         }
     }
 }
+
+final class StatusMenuPlacementTests: XCTestCase {
+    // AppKit screen coordinates: a 2270 × 950 main display with a 24-point menu bar.
+    private let main = CGRect(x: 0, y: 0, width: 2270, height: 950)
+    private let mainVisible = CGRect(x: 0, y: 70, width: 2270, height: 856)
+    private let parked = CGRect(x: 2245, y: 926, width: 24, height: 24)
+
+    func testClickOnTheRecordedIconKeepsTheSystemPlacement() {
+        XCTAssertNil(StatusMenuPlacement.fallbackOrigin(itemFrame: parked, pointer: CGPoint(x: 2257, y: 940),
+                                                        screenFrame: main, visibleFrame: mainVisible, barThickness: 24))
+        XCTAssertNil(StatusMenuPlacement.fallbackOrigin(itemFrame: parked, pointer: CGPoint(x: 2244, y: 949),
+                                                        screenFrame: main, visibleFrame: mainVisible, barThickness: 24),
+                     "A click on the icon's edge still counts")
+    }
+
+    func testAMismatchedRecordOpensBelowTheMenuBarUnderThePointer() {
+        XCTAssertEqual(StatusMenuPlacement.fallbackOrigin(itemFrame: parked, pointer: CGPoint(x: 1500, y: 940),
+                                                          screenFrame: main, visibleFrame: mainVisible, barThickness: 24),
+                       CGPoint(x: 1488, y: 920))
+        XCTAssertEqual(StatusMenuPlacement.fallbackOrigin(itemFrame: nil, pointer: CGPoint(x: 1500, y: 940),
+                                                          screenFrame: main, visibleFrame: mainVisible, barThickness: 24),
+                       CGPoint(x: 1488, y: 920))
+        // Another display below the main one, while the record stays on the main display.
+        let below = CGRect(x: 1006, y: -790, width: 1264, height: 790)
+        XCTAssertEqual(StatusMenuPlacement.fallbackOrigin(itemFrame: parked, pointer: CGPoint(x: 1700, y: -10),
+                                                          screenFrame: below, visibleFrame: CGRect(x: 1006, y: -790, width: 1264, height: 766),
+                                                          barThickness: 24),
+                       CGPoint(x: 1688, y: -30))
+    }
+
+    func testMenuBarHeightFollowsTheNotchAndAHiddenBar() {
+        let notched = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        XCTAssertEqual(StatusMenuPlacement.fallbackOrigin(itemFrame: parked, pointer: CGPoint(x: 1300, y: 970), screenFrame: notched,
+                                                          visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 945), barThickness: 24)?.y,
+                       939, "The taller bar beside a camera notch")
+        XCTAssertEqual(StatusMenuPlacement.fallbackOrigin(itemFrame: parked, pointer: CGPoint(x: 1500, y: 940),
+                                                          screenFrame: main, visibleFrame: main, barThickness: 24)?.y,
+                       920, "An automatically hidden bar reserves no space")
+    }
+}

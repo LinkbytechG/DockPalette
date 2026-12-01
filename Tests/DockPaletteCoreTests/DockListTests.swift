@@ -77,6 +77,20 @@ final class DockListTests: XCTestCase {
         XCTAssertTrue(edited.dockShowsFixed, "A file that hides both areas still shows the fixed list")
     }
 
+    func testDockIconIsOptInAndKeptAcrossSaves() throws {
+        var config = PaletteConfiguration()
+        XCTAssertFalse(config.showsDockIcon, "The app stays in the menu bar only unless asked")
+        config.showsDockIcon = true
+        XCTAssertEqual(try JSONDecoder().decode(PaletteConfiguration.self, from: JSONEncoder().encode(config)), config)
+
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
+        object.removeValue(forKey: "showsDockIcon")
+        XCTAssertFalse(try JSONDecoder().decode(PaletteConfiguration.self, from: JSONSerialization.data(withJSONObject: object)).showsDockIcon)
+        object["showsDockIcon"] = "yes"
+        let damaged = try JSONDecoder().decode(PaletteConfiguration.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertFalse(damaged.showsDockIcon, "A damaged value falls back to the default without losing the file")
+    }
+
     func testOlderFilesAndRoundTripsKeepTheDockList() throws {
         var config = PaletteConfiguration()
         config.items = [a, b]

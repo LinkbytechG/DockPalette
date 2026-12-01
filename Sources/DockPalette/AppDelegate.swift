@@ -9,7 +9,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var palette: PaletteController!
     private var activation: ActivationController!
     private var statusItem: NSStatusItem!
+    private let statusMenu = NSMenu()
     private var settingsWindow: NSWindow?
+    /// The panel was summoned by a Dock click, which activated the app; give focus back when it closes.
+    private var paletteOpenedFromDock = false
     private var subscriptions = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -26,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activation = ActivationController()
         palette.onOpenSettings = { [weak self] in self?.showSettings() }
         palette.onCancelGesture = { [weak self] in self?.activation.cancel() }
+        palette.onDismiss = { [weak self] in self?.returnFocusAfterDockPanel() }
         activation.onToggle = { [weak self] in self?.palette.toggle() }
         activation.onShow = { [weak self] in self?.palette.show(gesture: true) }
         activation.onFinish = { [weak self] in self?.palette.finishGesture() }
@@ -43,6 +47,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.activation.configure(settings, suspended: recording)
             }.store(in: &subscriptions)
 
+        store.$configuration.map(\.showsDockIcon).removeDuplicates()
+            .sink { [weak self] shown in self?.applyDockIcon(shown) }.store(in: &subscriptions)
+
         if CommandLine.arguments.contains("--show") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.palette.show(gesture: false) }
         } else if store.isFirstLaunch || store.message != nil {
@@ -53,21 +60,81 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) { store?.flushPendingSave() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showSettings()
+        // With the Dock icon shown, its click summons the panel like the shortcut does; settings stay in its menu.
+        if store?.configuration.showsDockIcon == true {
+            // The click activated the app; whether it opened or closed the panel, focus returns once it is closed.
+            paletteOpenedFromDock = true
+            if !palette.toggleFromDock() { returnFocusAfterDockPanel() }
+        } else {
+            showSettings()
+        }
         return true
+    }
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        menu.addItem(withTitle: "显示快捷面板", action: #selector(togglePalette), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "管理应用与设置…", action: #selector(showSettings), keyEquivalent: "").target = self
+        return menu
+    }
+
+    /// Only DockPalette's own running icon; the Dock's preferences and pinned items are never changed.
+    private func applyDockIcon(_ shown: Bool) {
+        let policy: NSApplication.ActivationPolicy = shown ? .regular : .accessory
+        guard NSApp.activationPolicy() != policy else { return }
+        NSApp.setActivationPolicy(policy)
+        // Leaving the Dock deactivates the app; keep the settings window where the switch was flipped in front.
+        if !shown, settingsWindow?.isVisible == true {
+            DispatchQueue.main.async { [weak self] in
+                NSApp.activate(ignoringOtherApps: true)
+                self?.settingsWindow?.makeKeyAndOrderFront(nil)
+            }
+        }
+    }
+
+    private func returnFocusAfterDockPanel() {
+        guard paletteOpenedFromDock else { return }
+        paletteOpenedFromDock = false
+        // After the current event: opening settings from the panel shows its window first and keeps focus.
+        DispatchQueue.main.async { [weak self] in
+            guard NSApp.isActive, self?.settingsWindow?.isVisible != true else { return }
+            NSApp.hide(nil)
+        }
     }
 
     private func configureMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = DockPaletteMark.menuBarImage()
         statusItem.button?.toolTip = "DockPalette · 快捷启动"
-        let menu = NSMenu()
-        menu.addItem(withTitle: "显示快捷面板", action: #selector(togglePalette), keyEquivalent: "")
-        menu.addItem(withTitle: "管理应用与设置…", action: #selector(showSettings), keyEquivalent: ",")
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "退出 DockPalette", action: #selector(quit), keyEquivalent: "q")
-        menu.items.forEach { $0.target = self }
-        statusItem.menu = menu
+        statusMenu.addItem(withTitle: "显示快捷面板", action: #selector(togglePalette), keyEquivalent: "")
+        statusMenu.addItem(withTitle: "管理应用与设置…", action: #selector(showSettings), keyEquivalent: ",")
+        statusMenu.addItem(.separator())
+        statusMenu.addItem(withTitle: "退出 DockPalette", action: #selector(quit), keyEquivalent: "q")
+        statusMenu.items.forEach { $0.target = self }
+        // Opened from the click instead of `statusItem.menu`, so a stale item position cannot misplace it.
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(statusItemClicked(_:))
+        statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
+    }
+
+    @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
+        let pointer = NSEvent.mouseLocation
+        let type = NSApp.currentEvent?.type
+        if type == .leftMouseDown || type == .rightMouseDown,
+           let screen = NSScreen.screens.first(where: { $0.frame.insetBy(dx: 0, dy: -1).contains(pointer) }),
+           let origin = StatusMenuPlacement.fallbackOrigin(itemFrame: sender.window?.frame, pointer: pointer,
+                                                           screenFrame: screen.frame, visibleFrame: screen.visibleFrame,
+                                                           barThickness: NSStatusBar.system.thickness) {
+            // The system records the item somewhere else (folded menu bar, or still on another display).
+            sender.highlight(true)
+            statusMenu.popUp(positioning: nil, at: origin, in: nil)
+            sender.highlight(false)
+            return
+        }
+        // The click hit the recorded item, or came from VoiceOver: keep the native placement.
+        statusItem.menu = statusMenu
+        sender.performClick(nil)
+        statusItem.menu = nil
     }
 
     private func configureApplicationMenu() {
