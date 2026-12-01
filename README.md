@@ -1,112 +1,116 @@
 # DockPalette
 
-原生 macOS 快捷启动面板。默认按住 **Option + Command** 并移动鼠标呼出，松键后面板保持显示，**点击图标打开**。也可在设置中切换为选中图标后松键打开。默认不注册 Option + 空格。
+A native macOS launcher palette. By default, hold **Option + Command** and move the pointer to summon it; the palette stays open after you release the keys, and you **click an icon to open it**. Settings can switch to release-to-open instead, where you release the keys over the selected icon. Option + Space is not registered by default.
 
-## 当前功能
+> 中文简介：DockPalette 是原生 macOS 快捷启动面板，按住 Option + Command 并移动鼠标呼出，点击图标打开应用。应用界面目前为简体中文。
 
-- 菜单栏常驻，可从菜单直接打开面板或设置。
-- 默认 `⌥ + ⌘` 移动呼出，松键后点击打开；Esc 或点到面板外取消。
-- “呼出方式”提供两个预设：Option + Command + 晃动鼠标（默认）、Control + Option + 晃动鼠标。
-- 自定义采用两层设置：先实际录入快捷键（含纯修饰键或功能键），再选无鼠标动作、晃动鼠标、点击左键、点击右键或点击中键。只按修饰键时至少需要两个，并且必须搭配鼠标动作，避免挡住同组合的系统快捷键。
-- 可独立启用额外设备按键，与主要方案同时使用。实际录入鼠标侧键、中键、F1–F20 或设备软件映射的快捷键；按一次展开，再按一次收起。
-- 快捷键会在所有应用中生效，所以只有 F1–F20 可以单独录入；Space、Return、Tab、Delete、方向键、翻页键和普通字符必须搭配 Command、Option 或 Control。旧版本录入、现在不再允许的按键会保留在配置里但不再注册，设置页会提示重新录入。
-- 按住 ⌥⌘ 拖动文件（例如在访达中建立替身）或三指拖移时不会呼出面板；这次按住期间都不再触发，松开按键后恢复。
-- “呼出之后”保留“点击打开”和“松键打开”。无鼠标动作和额外设备按键使用点击打开，支持方向键、Tab 和 Return。
-- 设置窗口分为 Dock、APP、呼出方式、面板布局、标签、关于六页。Dock 页管理 DOCK 标签的固定应用；APP 页管理 APP 标签的应用；标签页管理顺序、显示、新增标签、搜索范围、滚轮切换和标签颜色。
-- APP 页的同步方式三选一：跟随 Launchpad + 应用目录（默认，和以前一样）、跟随应用目录（不读 Launchpad，按名称排列，应用名称跟随系统语言，与访达一致）、独立维护。跟随时新装、卸载自动更新，可以隐藏扫描到的应用、添加不在扫描目录里的应用并移除手动添加的应用，不能排序。独立维护时列表由你决定：拖动或上下移动排序、移除，新装的应用只在上方提示，可一键加入或忽略；“重新同步”先按所选来源重新扫描，再用完整结果替换列表。重新同步或改回跟随之前都会保存原列表，可一键恢复。每行的显示开关只决定是否出现在 APP 标签里，应用留在原位，全局搜索仍能找到。
-- “标签 → 搜索”可选择“当前标签”或“全局（全部标签）”，默认当前标签，升级保留原搜索行为。当前标签搜索覆盖其全部页面；全局合并 DOCK 固定/运行、APP（含已隐藏的应用）与全部新增标签（含隐藏的标签），按应用身份或路径去重。输入时在当前面板内显示统一结果网格，清空或仅有空白时恢复原标签布局，面板不会因输入改变尺寸。搜索框旁显示范围提示。支持中文名、英文文件名和 bundle identifier；输入后回到第一页，Return 打开选中结果，没有选中时打开首个搜索结果。
-- 右侧默认提供 DOCK / APP 两个标签。DOCK 在同一界面上下分区：上方保留固定应用列表，下方显示未固定的运行应用，两区行数独立设置；APP 读取 Launchpad 并补入应用目录。每次呼出面板、进入 DOCK 时重新读取运行列表，应用启动与退出时也会更新。设置中的“标签”可调整顺序，每个标签都有显示开关：隐藏的标签不出现在侧栏、不占 ⌘ 数字快捷键和切换，至少保留一个，最多同时显示 6 个。每次呼出默认打开第一个显示的标签、清空搜索并回到第一页。
-- “标签 → 新增标签”可以建立自定义应用组：名称最多 4 个汉字或 8 个字母（侧栏竖排显示），应用从全部应用中勾选或从访达添加，有自己的顺序；面板中与 APP 一样分页、搜索、显示运行圆点并可单独配色。新增的标签在标签顺序中有醒目的“编辑”按钮（改名、编辑应用）和“删除”按钮；DOCK、APP 只能隐藏。侧栏已有 6 个标签时，新标签先隐藏。
-- DOCK 两个区域各自显示数量、页码和翻页按钮；鼠标拖动及双指滑动只翻所在区域。统一搜索同时筛选上下两区并回到各自首页，方向键和 Tab 可以跨区选择。运行区域排除完整固定列表中的重复项（按 bundle identifier 或路径匹配），重复图标只保留在上方；固定位置不随运行状态变化。添加或移除固定应用时，下方同步更新。
-- “标签 → 标签颜色”可分别调整每个标签在选中与未选中时的底色、文字颜色。每个标签用一条紧凑横排展示四个小色块和标签预览，点击色块使用系统颜色面板选色。修改立即生效并保存在本机；每个标签可单独恢复默认，默认配色适应系统深浅色外观，调整标签顺序不会改变配色归属。
-- “关于”中的“Dock 图标”开关（默认关闭）：打开后 DockPalette 运行时在 Dock 显示自己的图标，点击图标呼出快捷面板、再点一次收起，面板关闭后焦点回到原来的应用；右键图标可打开面板或设置。只是切换本应用的显示方式，不修改系统 Dock 的设置；要让图标退出后也留在 Dock，可自行在图标右键菜单“选项 → 在程序坞中保留”。
-- “关于”中的“搜索输入法”开关（默认关闭）：打开面板时切换到最近用过的英文键盘（如 ABC），关闭面板后恢复原来的输入法；面板打开期间仍可用 Control + 空格切换。
-- “关于”顶部的“主题设置”分别调整主题颜色、运行圆点颜色与圆点大小（2～16 点，默认 4 点），带即时预览及恢复默认。主题颜色用于面板选中高亮、页码、设置按钮和数值菜单；运行圆点颜色仅用于图标下的运行标记及其预览。DockPalette Logo（设置窗口、面板左上角）与应用图标一致，是深色底上的三档青色方块加一块橙色，不跟随主题色；菜单栏图标同样是这枚彩色 Logo，在浅色和深色菜单栏下都保持原色；点击它弹出的菜单，在系统记录的图标位置和点击位置对不上时（多块屏幕、菜单栏图标被折叠），改在鼠标下方弹出，不再跑到屏幕右上角；应用图标不着色；自定义标签配色保留，未自定义的标签选中底色跟随主题。设置保存到本机；旧版共享颜色在升级时分别保留到两个选项，之后独立调整，默认均为动态青色。
-- 面板内支持 ⌘1 起按显示顺序选标签，Control + Tab 循环切换，⌘F 返回搜索；原全局呼出方式保留。 DOCK 与 APP 分别保留自己的界面与交互对象，切换时复用已创建的窗口内容，避免重复创建整片图标及同步布局。每次进入标签仍清空搜索、选中项并返回第一页；搜索框由原生字段编辑器恢复输入焦点。
-- 默认在面板内按住 Control 滚动鼠标切换侧边标签，方向和系统滚动方向一致（开启“自然滚动”时与触控板相同）：像滚动列表一样，内容往上走选下一个、往下走选上一个，按设置顺序首尾循环。一次连续滚动或触控板接触只切换一次，过滤惯性；滚轮停顿后可再次切换。“标签 → 标签切换”可开关此功能，组合可选“无需按键”或自由组合 Control / Option / Shift / Command；选“无需按键”时直接上下滚动即可切换，左右滑动、横向滚轮和拖动仍用来翻页；什么都不选时不接管滚动。鼠标点击侧边标签在按下时立即切换，按住 Control 等键时也有效。Tab / Shift + Tab 仍选择图标，Control + Tab / Control + Shift + Tab 切换标签。
-- “面板布局”分成两排紧凑设置：共用图标外观（每行图标数、图标大小、图标间距、显示 App 名字），以及各区域行数（APP 每页行数、Dock 上方固定行数、下方运行行数，分别显示容量）。支持 1～20 行、每行 1～40 个、大小 16～128、间距 0～80。默认 5 列 × 6 行、大小 46、间距 8、显示名字；升级保留已有图标设置。
-- 图标单元格及选中外框采用紧凑留白：左右各 4 点、上方 4 点、下方 10 点（含默认运行圆点）。显示名称时增加 2 点间距和 14 点文字行，宽度至少 80 点；长名称截断并保留悬停提示。大圆点会适当扩展底部空间，避免重叠；实际面板与设置预览使用同一布局，分页按收紧后的尺寸计算。
-- 数字列表采用约 8 行的固定高度滚动窗口，打开时定位到当前值，点击数值后自动收起。旁边独立的上下按钮每次加减 1，并限制在有效范围内。
-- 数字框采用紧凑圆角样式，与上下按钮总高度统一为 30 点。前两行预览水平居中，过宽时可横向滚动；预览立即反映图标设置，实际面板下次呼出生效，应用顺序保留。每页容量由行列数决定；屏幕放不下时减少当前页行列并增加页数，极矮屏幕会适当缩小图标。DOCK 可分别配置上方固定行数、下方运行行数（各 1～20，默认 4 / 2）；面板高度随行数调整，两区只显示各自指定的整行。屏幕放不下时按配置比例减少实际行数并分页，配置不变；极矮屏幕会缩小图标、隐藏名字，保证两区各至少一行。APP 使用独立行数，切换标签时面板保持顶部位置并调整尺寸。
-- “显示位置”可组合选择鼠标所在屏幕、主屏幕或指定屏幕，以及靠近鼠标、屏幕居中、上方居中或下方居中。默认沿用鼠标所在屏幕、靠近鼠标；各位置避开菜单栏和 Dock 占用的区域。指定屏幕按身份保存，未连接时临时跟随鼠标，重新连接后恢复；靠近鼠标模式下，鼠标不在目标屏幕时改为目标屏幕居中。
-- 按住鼠标左右拖动翻页，可直接从图标上开始拖动，拖动不会启动图标。也支持页码、前后页按钮、Page Up / Page Down；方向键选择跨页时自动翻到对应页。隐藏名字后仍有悬停提示。
-- 图标区支持触控板双指左右滑动，无需按下触控板；内容随手势连续移动；松手后结合距离与最近速度判断翻页（慢慢拖过页宽的 28% 即翻页，最多约 140 点，宽面板也不用拖很远），用连续减速动画自然停靠，慢速短拖和取消平滑返回。首页/末页越往外拖阻力越大，再次拖动可从动画当前位置接住页面。方向遵循系统自然滚动设置，垂直滑动和松手后的惯性不连续翻页；同时兼容普通鼠标的横向滚轮。搜索框、标签和设置页不接管此手势。
-- 拖动左上角标志、面板上沿或底栏可移动整个面板；搜索框保留选字，图标区域保留翻页。移动只影响本次显示，下次呼出继续遵循“显示位置”设置。
-- 翻页把连续显示位移与最终页码分开，手势动画到位后再提交页码，避免换页重置截断动画。由系统动画时间线逐帧计算位移，静止时暂停；最多保留三页。普通相邻翻页从拖动到停稳复用同一组页面，停稳后再准备下一页，避免中途集中创建图标。网格放在动画时钟外复用，每帧只平移整个页面组；远距离点击页码时仍按可见位置有界加载。鼠标经过只刷新选中状态变化的单元格，同一图标内移动不重复刷新。图标在后台解码；固定、运行与 APP 列表合并预热，当前页的请求优先。活动应用目录的图标另由最多 128 MiB 的常驻缓存保留，页面离开或切换标签不会仅因普通缓存淘汰而丢失已加载的图片；超过预算时按最近使用顺序回收，移出目录后释放额外持有。普通缓存仍有 256 项 / 48 MiB 的回收阈值，正在显示的图标继续由页面持有；提高分辨率时保留已有图片，读取失败也不清空。搜索索引随应用列表更新，拖动和悬停使用已计算的结果。
-- 首次导入原生 Dock 固定的应用及顺序（包含访达）。不会修改 Dock。
-- Dock 页与 APP 页使用同一套规则，同步方式二选一：独立维护（默认）或跟随 Dock。独立维护时支持添加、移除、拖动排序及上下移动，新增应用追加到末尾，“从 Dock 重新同步”用 Dock 当前的固定应用替换列表。跟随 Dock 时按 Dock 的固定应用及顺序显示并自动更新，不能排序，但可以隐藏应用、添加不在 Dock 里的应用并移除这些手动添加的应用；改为跟随前会确认，改回独立维护时保留跟随时看到的全部应用（含手动添加的）。
-- Dock 页的“面板显示”有“固定应用”“运行中”两个开关，至少保留一个：只开一个时 DOCK 标签只显示这个区域并占满面板；只显示运行中时，固定的应用正在运行也会列出（上方没有固定区，不存在重复）。
-- 每行的显示开关只决定是否出现在 DOCK 标签上方，应用留在原位；“显示已隐藏”可以找回。隐藏的固定应用运行时显示在下方“运行中”区域，全局搜索仍能找到。
-- 从 Dock 同步（手动或跟随）替换列表时，会保留替换前的列表；“Dock”页可以一键恢复，恢复时改为独立维护，当前列表也会留作备份。
-- 显示应用运行状态；点击已运行的应用切换过去，未运行时启动。
-- 检测已移动的应用，尝试按 bundle identifier 找回；失败时提示重新添加。
-- 本地配置，无账户、联网服务或第三方依赖。
+The app's interface is currently in Simplified Chinese. Setting names in this README are translated, with the on-screen Chinese label in parentheses where it helps you find them.
 
-如果 Charmstone 仍在运行，请先关闭其相同手势，或在任意一款工具中换成其他组合键，避免同时出现两个启动界面。
+## Features
 
-## 构建与运行
+- Lives in the menu bar; the menu opens the palette or Settings directly.
+- By default, hold `⌥ + ⌘` and move the pointer to summon the palette, release the keys, then click to open an app; Esc or a click outside the palette cancels.
+- **Activation** (呼出方式) offers two presets: Option + Command + pointer movement (default) and Control + Option + pointer movement.
+- A custom activation has two layers: first record an actual shortcut (modifier-only and function keys are allowed), then pick a mouse action: none, pointer movement, left click, right click or middle click. A modifier-only shortcut needs at least two modifiers and must be paired with a mouse action, so it doesn't block system shortcuts that use the same combination.
+- An extra device button can be enabled on its own and works alongside the main method. Record a mouse side button, the middle button, F1–F20 or a shortcut mapped by your device's software; press once to open the palette and again to close it.
+- Shortcuts work in every app, so only F1–F20 can be recorded on their own; Space, Return, Tab, Delete, the arrow keys, the page keys and ordinary characters must be combined with Command, Option or Control. Keys recorded by an older version that are no longer allowed stay in the configuration but are no longer registered, and Settings asks you to record them again.
+- Dragging a file while holding ⌥⌘ (for example, to make an alias in Finder) or three-finger dragging doesn't summon the palette; it stays suppressed for the rest of that key hold and works again once you release the keys.
+- **After summoning** (呼出之后) keeps two choices: click to open and release to open. Activation without a mouse action and the extra device button use click to open, and support the arrow keys, Tab and Return.
+- The Settings window has six pages: Dock, APP, Activation (呼出方式), Layout (面板布局), Tabs (标签) and About (关于). The Dock page manages the pinned apps of the DOCK tab; the APP page manages the apps of the APP tab; the Tabs page manages tab order, visibility, new tabs, search scope, scroll-wheel switching and tab colors.
+- The APP page has three sync modes: follow Launchpad + application folders (the default, same as before), follow application folders (doesn't read Launchpad; sorted by name, with app names in the system language, matching Finder), or maintain independently. While following, installs and uninstalls update the list automatically; you can hide scanned apps, add apps that aren't in the scanned folders and remove the ones you added manually, but you can't reorder. When maintained independently, the list is yours: reorder by dragging or with the up/down buttons and remove apps; newly installed apps are only announced at the top, where one click adds or ignores them. **Resync** (重新同步) first rescans the selected source, then replaces the list with the complete result. Resyncing or switching back to following saves the previous list first, and one click restores it. Each row's visibility switch only decides whether the app appears in the APP tab; the app keeps its position, and global search still finds it.
+- **Tabs → Search** can be set to "Current tab" or "Global (all tabs)". The default is the current tab, and upgrades keep the previous search behavior. Current-tab search covers all of that tab's pages; global search merges the DOCK pinned and running apps, APP (including hidden apps) and all new tabs (including hidden tabs), deduplicated by app identity or path. While you type, a unified result grid appears inside the current palette; clearing the field, or leaving only whitespace, restores the tab's layout, and typing never resizes the palette. A hint next to the search field shows the scope. Search matches Chinese names, English file names and bundle identifiers; typing returns to the first page, and Return opens the selected result, or the first result when nothing is selected.
+- By default the right side has two tabs, DOCK and APP. DOCK is split top and bottom on one screen: the top keeps the pinned-app list, the bottom shows running apps that aren't pinned, and each area has its own row count. APP reads Launchpad and fills in from the application folders. The running list is reread each time the palette opens or DOCK is entered, and also updates when apps launch or quit. **Tabs** in Settings changes the order, and every tab has a visibility switch: hidden tabs don't appear in the sidebar and don't take a ⌘-number shortcut or a place in tab switching; at least one tab stays visible and at most 6 show at once. Each time the palette opens, it shows the first visible tab, clears the search and returns to the first page.
+- **Tabs → New tab** creates custom app groups: the name can be up to 4 Chinese characters or 8 letters (shown vertically in the sidebar), apps are picked from all apps or added from Finder, and each group has its own order. In the palette it pages, searches, shows running dots and takes its own colors just like APP. In the tab order list, new tabs have prominent **Edit** buttons (rename, edit apps) and **Delete** buttons; DOCK and APP can only be hidden. When the sidebar already shows 6 tabs, a new tab starts hidden.
+- Each DOCK area shows its own count, page number and page buttons; mouse drags and two-finger swipes only page the area they're in. Unified search filters both areas at once and returns each to its first page, and the arrow keys and Tab can move the selection across areas. The running area leaves out anything already in the full pinned list (matched by bundle identifier or path), so a duplicate icon only stays in the top area; pinned positions don't change with running state. Adding or removing a pinned app updates the bottom area too.
+- **Tabs → Tab colors** (标签颜色) sets each tab's background and text colors for the selected and unselected states. Each tab gets one compact row with four small swatches and a tab preview; clicking a swatch opens the system color panel. Changes apply immediately and are saved on this Mac; each tab can be reset to its defaults on its own, the default colors adapt to the system light/dark appearance, and reordering tabs doesn't change which colors belong to which tab.
+- **Dock icon** (Dock 图标) in About (off by default): when on, DockPalette shows its own icon in the Dock while it runs; clicking the icon summons the palette, clicking again hides it, and focus returns to the previous app when the palette closes. Right-click the icon to open the palette or Settings. This only changes how this app is shown and doesn't modify the system Dock settings; to keep the icon in the Dock after quitting, choose **Options → Keep in Dock** from the icon's context menu yourself.
+- **Search input source** (搜索输入法) in About (off by default): opening the palette switches to the most recently used English keyboard layout (such as ABC), and closing it restores the previous input source; Control + Space still switches input sources while the palette is open.
+- **Theme** (主题设置) at the top of About sets the theme color, the running-dot color and the dot size (2–16 pt, default 4 pt) separately, with a live preview and reset to defaults. The theme color is used for the palette's selection highlight, page indicators, the settings button and number menus; the running-dot color is only used for the running markers under icons and their preview. The DockPalette logo (in the Settings window and the palette's top-left corner) matches the app icon—three shades of cyan squares plus one orange square on a dark background—and doesn't follow the theme color. The menu bar icon is the same full-color logo and keeps its colors in both light and dark menu bars. When the position the system recorded for that icon doesn't match where you clicked (multiple displays, or the menu bar icon collapsed), its menu pops up under the pointer instead of jumping to the top-right corner of the screen. App icons aren't tinted; custom tab colors are kept, and the selected background of tabs without custom colors follows the theme. Settings are saved on this Mac; the shared color from older versions is kept for both options on upgrade, after which they're adjusted independently. Both default to a dynamic cyan.
+- Inside the palette, ⌘1 and up select tabs in display order, Control + Tab cycles through them, and ⌘F returns to search; the global activation still works. DOCK and APP each keep their own view and interaction objects, and switching reuses window content already created instead of rebuilding a whole sheet of icons and re-syncing the layout. Entering a tab still clears the search and selection and returns to the first page; the native field editor restores input focus to the search field.
+- By default, holding Control and scrolling inside the palette switches sidebar tabs, in the same direction as the system scroll direction (matching the trackpad when natural scrolling is on): like scrolling a list, content moving up selects the next tab and content moving down selects the previous one, wrapping around in settings order. One continuous scroll or trackpad contact switches only once, momentum is filtered out, and you can switch again after the wheel pauses. **Tabs → Tab switching** (标签切换) turns this on or off; the combination can be "No key needed" (无需按键) or any mix of Control / Option / Shift / Command. With "No key needed", scrolling up and down switches tabs directly, while horizontal swipes, horizontal wheel scrolling and dragging still turn pages; with nothing selected, scrolling isn't taken over. Clicking a sidebar tab switches as soon as the mouse button goes down, even while holding Control or other keys. Tab / Shift + Tab still select icons, and Control + Tab / Control + Shift + Tab switch tabs.
+- **Layout** is split into two compact rows: shared icon appearance (icons per row, icon size, icon spacing, show app names) and per-area row counts (APP rows per page, Dock pinned rows on top, running rows below, each showing its capacity). Ranges are 1–20 rows, 1–40 icons per row, size 16–128 and spacing 0–80. Defaults are 5 columns × 6 rows, size 46, spacing 8, names shown; upgrades keep existing icon settings.
+- Icon cells and the selection frame use tight padding: 4 pt left and right, 4 pt on top and 10 pt at the bottom (including the default running dot). Showing names adds 2 pt of spacing and a 14 pt text line, with a minimum width of 80 pt; long names are truncated and keep a hover tooltip. Large dots extend the bottom space as needed to avoid overlap; the real palette and the settings preview share one layout, and paging is calculated from the tighter sizes.
+- Number lists use a fixed-height scrolling window of about 8 rows, scroll to the current value when opened and close after you click a value. Separate up/down buttons beside them add or subtract 1, clamped to the valid range.
+- Number fields use a compact rounded style and are 30 pt tall, the same as the up/down buttons. The two-row preview is centered horizontally and scrolls sideways when too wide; it reflects icon settings immediately, the real palette picks them up the next time it opens, and app order is preserved. Capacity per page is set by rows and columns; when the screen can't fit it, the current page uses fewer rows and columns and more pages are added, and very short screens shrink icons somewhat. DOCK sets pinned rows on top and running rows below separately (1–20 each, default 4 / 2); the palette height follows the row counts, and each area shows only its own whole rows. When the screen can't fit them, the actual rows shrink in proportion to the configuration and are paged, without changing the configuration; very short screens shrink icons and hide names so that each area keeps at least one row. APP uses its own row count, and when switching tabs the palette keeps its top edge in place and resizes.
+- **Position** (显示位置) combines a screen—the screen with the pointer, the main screen or a specific screen—with a placement: near the pointer, centered, top center or bottom center. The default stays with the screen with the pointer, near the pointer; every placement avoids the areas taken by the menu bar and the Dock. A specific screen is saved by its identity; while it's disconnected the palette temporarily follows the pointer, and it returns to that screen once reconnected. In near-the-pointer mode, if the pointer isn't on the target screen, the palette is centered on that screen instead.
+- Hold the mouse button and drag left or right to turn pages; a drag can start right on an icon and won't launch it. Page indicators, the previous/next buttons and Page Up / Page Down work too, and moving the selection across pages with the arrow keys turns to that page automatically. Hover tooltips remain when names are hidden.
+- The icon area supports two-finger horizontal swipes on the trackpad without pressing it down, and content follows your fingers continuously. On release, distance and recent velocity decide whether to turn the page (a slow drag past 28% of the page width turns it, capped at about 140 pt so wide palettes don't need a long drag), with a continuous decelerating animation that settles naturally; slow short drags and cancels glide back. Resistance grows the further you drag past the first or last page, and a new drag can catch the page from its current animated position. Direction follows the system natural-scrolling setting; vertical swipes and post-release momentum don't keep turning pages. Horizontal wheel scrolling on a regular mouse works as well. The search field, tabs and Settings don't take over this gesture.
+- Drag the top-left logo, the top edge of the palette or the bottom bar to move the whole palette; the search field keeps text selection and the icon area keeps paging. A move only lasts for that showing; the next time the palette opens it follows the **Position** setting again.
+- Paging keeps the continuous on-screen offset separate from the final page number and commits the page number only after the gesture animation lands, so changing pages doesn't cut the animation short. Offsets are computed frame by frame from the system animation timeline and pause when nothing moves; at most three pages are kept. A normal turn to an adjacent page reuses the same set of pages from drag to rest and prepares the next page only after settling, avoiding a burst of icon creation mid-animation. The grid is reused outside the animation clock, so each frame only shifts the whole page group; clicking a distant page indicator still loads a bounded set based on the visible position. Hovering refreshes only cells whose selection state changed, and moving within the same icon doesn't refresh again. Icons are decoded in the background; the pinned, running and APP lists are prewarmed together, with requests for the current page first. Icons in the active app catalog are also held by a resident cache of up to 128 MiB, so images already loaded aren't lost just because the ordinary cache evicted them when a page goes away or you switch tabs; past the budget they're reclaimed in least-recently-used order, and the extra hold is released when an app leaves the catalog. The ordinary cache still has a 256-item / 48 MiB eviction threshold, and icons on screen stay held by their page; raising the resolution keeps existing images, and a failed read doesn't clear them either. The search index updates with the app lists, and dragging and hovering use results that are already computed.
+- On first launch it imports the apps pinned in the native Dock and their order (including Finder). It never modifies the Dock.
+- The Dock page follows the same rules as the APP page, with two sync modes: maintain independently (default) or follow the Dock. Maintained independently, it supports adding, removing, drag reordering and moving up/down; new apps are appended at the end, and **Resync from Dock** (从 Dock 重新同步) replaces the list with the Dock's current pinned apps. Following the Dock shows the Dock's pinned apps in the Dock's order and updates automatically; you can't reorder, but you can hide apps, add apps that aren't in the Dock and remove those manually added apps. Switching to following asks for confirmation, and switching back to independent keeps every app seen while following (including manually added ones).
+- The Dock page's **Show in palette** (面板显示) has two switches, **Pinned apps** (固定应用) and **Running** (运行中), and at least one stays on. With only one on, the DOCK tab shows just that area, filling the palette; with only Running on, pinned apps that are running are listed too (there's no pinned area on top, so nothing is duplicated).
+- Each row's visibility switch only decides whether the app appears in the top area of the DOCK tab; the app keeps its position, and **Show hidden** (显示已隐藏) brings it back. A hidden pinned app shows in the bottom Running area while it runs, and global search still finds it.
+- When syncing from the Dock (manually or by following) replaces the list, the previous list is kept; the Dock page can restore it with one click, which switches to independent maintenance and keeps the current list as a backup.
+- Shows which apps are running; clicking a running app switches to it, otherwise it launches.
+- Detects apps that have moved and tries to find them again by bundle identifier; if that fails, it asks you to add them again.
+- Local configuration only: no account, online service or third-party dependency.
 
-需要 macOS 13+、Xcode 或兼容的 Command Line Tools，以及 Swift 6.0+。当前包使用 Swift 5 语言兼容模式。
+If Charmstone is still running, turn off its matching gesture first, or switch one of the two tools to a different key combination, so two launchers don't appear at the same time.
+
+## Build and run
+
+Requires macOS 13+, Xcode or compatible Command Line Tools, and Swift 6.0+. The package currently uses Swift 5 language mode.
 
 ```sh
 ./scripts/build.sh
 open ~/Library/Caches/DockPalette/DockPalette.app
 ```
 
-构建脚本生成当前机器架构的原生 `.app`，默认进行本机 ad-hoc 签名。产物是本地开发版本，尚未进行 Developer ID 签名或公证。每次构建都会先删除旧的 `DockPalette.app` 再重新生成。
+The build script produces a native `.app` for the current machine's architecture and signs it ad hoc for this Mac by default. The result is a local development build; it isn't signed with a Developer ID or notarized yet. Each build deletes the old `DockPalette.app` before generating a new one.
 
-构建产物默认放在 `~/Library/Caches/DockPalette`（编译中间文件在其中的 `swift/`），不放在项目目录里。项目位于同步盘（例如 `~/Library/CloudStorage` 下的群晖 Synology Drive）时，系统会给盘内每个文件加上 Finder 与 File Provider 扩展属性，`codesign` 会因此拒绝签名，在同步客户端里排除 `build/` 也无效。需要放到别处时设置 `DOCKPALETTE_BUILD_DIR`（相对路径按项目目录解析），但不要指向同步盘。签名前脚本还会清除 `.app` 上的扩展属性。
+Build output goes to `~/Library/Caches/DockPalette` by default (intermediate files in its `swift/` folder), not into the project folder. When the project lives on a synced drive (for example Synology Drive under `~/Library/CloudStorage`), the system adds Finder and File Provider extended attributes to every file on it, which makes `codesign` refuse to sign, and excluding `build/` in the sync client doesn't help. To put the output elsewhere, set `DOCKPALETTE_BUILD_DIR` (a relative path resolves against the project folder), but don't point it at a synced drive. The script also clears extended attributes from the `.app` before signing.
 
-每次打包后，项目目录里会刷新一个名为“构建产物”的访达替身，双击就能打开构建目录，把 `DockPalette.app` 拖到“应用程序”即可安装。替身只是一个很小的文件，不会让同步盘去同步构建目录；它已被 git 忽略。缓存被清理后，下次打包会重新生成替身。
+After each build, a Finder alias named “构建产物” (“build output”) is refreshed in the project folder; double-click it to open the build folder, then drag `DockPalette.app` to Applications to install it. The alias is a tiny file, so the synced drive doesn't sync the build folder, and git ignores it. If the cache is cleared, the next build recreates the alias.
 
-ad-hoc 签名每次构建都会变化，macOS 会因此忘记之前授予的辅助功能权限（鼠标点击与侧键呼出需要）。如果本机钥匙串里有自签名或 Apple Development 证书，可以用它签名，重新构建后授权仍然有效：
+An ad-hoc signature changes with every build, and macOS then forgets the Accessibility permission granted earlier (needed for mouse-click and side-button activation). If your keychain has a self-signed or Apple Development certificate, sign with it and the permission survives rebuilds:
 
 ```sh
-SIGN_IDENTITY="Apple Development: 你的名字 (TEAMID)" ./scripts/build.sh
+SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" ./scripts/build.sh
 ```
 
-也可以在 Xcode 中打开 `Package.swift` 查看和调试源代码。应用使用菜单栏模式；关闭设置窗口后仍继续运行，退出请使用菜单栏的“退出 DockPalette”。
+You can also open `Package.swift` in Xcode to browse and debug the source. The app runs as a menu bar app and keeps running after you close the Settings window; to quit, use **Quit DockPalette** (退出 DockPalette) in the menu bar.
 
-测试：
+Tests:
 
 ```sh
 swift test --scratch-path ~/Library/Caches/DockPalette/swift
 ```
 
-测试与打包共用同一个构建目录；设置了 `DOCKPALETTE_BUILD_DIR` 时，把路径换成该目录下的 `swift`。测试包同样需要签名，所以也不能放在同步盘里。
+Tests and packaging share one build folder; if `DOCKPALETTE_BUILD_DIR` is set, use the `swift` folder inside it instead. The test bundle has to be signed as well, so it can't live on a synced drive either.
 
-## 配置与范围
+## Configuration and scope
 
-配置：`~/Library/Application Support/DockPalette/state.json`。连续修改（例如拖动取色器）会合并为一次写入，退出时写完。Dock 来源：通过系统偏好设置服务只读读取 `com.apple.dock` 的 `persistent-apps`，不调用同步或写入接口；读到的内容与当前列表不同才更新。
+Configuration: `~/Library/Application Support/DockPalette/state.json`. A burst of changes (such as dragging in the color picker) is coalesced into one write, which is finished on quit. Dock source: `persistent-apps` from `com.apple.dock`, read through the system preferences service, read-only, without calling any sync or write API; the list only updates when what was read differs from the current list.
 
-开发测试可通过 `DOCKPALETTE_DATA_DIR` 环境变量指定独立配置目录：空值视为未设置，`~` 会展开为个人文件夹，相对路径按启动时的当前目录解析。设置了这个变量的实例视为测试副本，可以和日常运行的 DockPalette 同时启动；两者都会响应呼出手势，测试时可以先退出日常实例，或用 `--show` 参数直接打开面板。
+For development testing, the `DOCKPALETTE_DATA_DIR` environment variable points to a separate configuration folder: an empty value counts as unset, `~` expands to your home folder, and a relative path resolves against the current directory at launch. An instance with this variable set counts as a test copy and can run alongside your everyday DockPalette; both respond to the activation gesture, so quit the everyday instance while testing, or use the `--show` argument to open the palette directly.
 
-默认手势：**Option + Command + 晃动鼠标**。默认打开方式：**点击打开**。不默认注册 Option + Space。旧版配置升级保留组合键、打开方式、列数和应用顺序；原本启用的独立普通快捷键迁移为额外按键。
+Default gesture: **Option + Command + pointer movement**. Default open mode: **click to open**. Option + Space isn't registered by default. Upgrading an older configuration keeps the key combination, open mode, column count and app order; a previously enabled standalone shortcut is migrated to the extra button.
 
-预设与键盘快捷键无需额外鼠标权限。鼠标点击和原始侧键使用辅助功能权限，设置页显示状态并提供授权入口；只接管配置匹配的点击及其松开事件，避免呼出时同时触发下方窗口的点击或后退。不拦截鼠标跨屏，不保存输入历史。快捷键录入仅在前台录入窗口打开期间进行，录入时暂停所有呼出监听；取消不会修改原按键。
+Presets and keyboard shortcuts need no extra mouse permission. Mouse clicks and raw side buttons use the Accessibility permission; Settings shows its status and provides a way to grant it. Only clicks that match the configuration, and their release events, are taken over, so summoning doesn't also click the window underneath or trigger Back. Moving the pointer between screens isn't intercepted, and no input history is saved. Shortcut recording only happens while the recording window is open in the foreground, and all activation listeners pause while recording; cancelling leaves the original key unchanged.
 
-设备兼容性取决于 macOS 收到的信号。鼠标侧键按实际按钮编号录入，不假定所有设备的前进/后退编号相同；媒体键、厂商专用 HID 键或被驱动接管的按键可先映射为一个空闲键盘快捷键，再录入。[罗技官方说明](https://support.logi.com/hc/en-sg/articles/360023359813-How-to-customize-mouse-buttons-with-Logitech-Options)提供了前进/后退按钮的快捷键映射方法。
+Device compatibility depends on the signals macOS receives. Mouse side buttons are recorded by their actual button number, without assuming every device numbers forward/back the same way; media keys, vendor-specific HID keys or keys taken over by a driver can first be mapped to a free keyboard shortcut and then recorded. [Logitech's official guide](https://support.logi.com/hc/en-sg/articles/360023359813-How-to-customize-mouse-buttons-with-Logitech-Options) explains how to map the forward/back buttons to shortcuts.
 
-跟随 Dock 是单向同步：只读取固定应用，不包含临时的最近应用、未固定的运行应用、文件夹堆栈、窗口缩略图或通知角标。读取失败，或者 Dock 突然没有任何固定应用（重置、迁移、读到中间状态）时，保留现有列表；同一个错误只提示一次，之后按 3 秒到 60 秒逐步拉长间隔重试。
+Following the Dock is one-way: it reads only the pinned apps, not the temporary recent apps, unpinned running apps, folder stacks, window thumbnails or notification badges. If reading fails, or the Dock suddenly has no pinned apps at all (a reset, a migration, or an intermediate state being read), the existing list is kept; the same error is reported only once, and retries back off from 3 seconds up to 60 seconds.
 
-配置里的各项设置逐项读取：某一项来自更新或更旧的版本（未知的选项、新增或缺少的字段）时，只有这一项恢复默认，应用列表和其他设置照常保留。应用列表本身无法读取时，保留原文件并暂停写入，设置中会指出出错的字段，并提供“备份原文件并重新开始”：原文件改名为 `state.corrupt-日期时间.json` 留在同一文件夹，然后从 Dock 重新导入。
+Settings in the configuration are read one by one: when an item comes from a newer or older version (an unknown option, a new or missing field), only that item falls back to its default, and the app lists and other settings are kept. When the app list itself can't be read, the original file is kept and writes are paused; Settings points out the faulty field and offers **Back up the original file and start over** (备份原文件并重新开始): the original file is renamed to `state.corrupt-<date-time>.json` in the same folder, and the list is imported again from the Dock.
 
-APP 标签优先以只读方式读取当前 Launchpad 页面，排除历史和暂存页面，展开文件夹中的应用，再补入 `/Applications`、`~/Applications`、`/System/Applications` 和系统实用工具目录。已卸载项目过滤，按 bundle identifier 与路径去重，保留 Launchpad 名称。选择“跟随应用目录”时不读 Launchpad，只按名称列出这些目录中的应用；macOS 26 起 Launchpad 被系统的“应用”视图取代，旧数据库不再更新，这个来源更能反映当前安装的应用。应用目录扫描在后台进行，刷新间隔至少 30 秒，设置中可手动刷新；独立于 DOCK 列表。APP 的隐藏、手动添加、独立列表、已提示过的新应用和恢复用的旧列表保存在 `state.json` 的 `apps` 中，新增标签保存在 `customModules`，隐藏的标签保存在 `hiddenModules`；旧配置没有这些字段时按跟随、全部显示处理。
+The APP tab first reads the current Launchpad pages read-only, excluding history and holding pages, expands apps inside folders, then fills in from `/Applications`, `~/Applications`, `/System/Applications` and the system Utilities folder. Uninstalled items are filtered out, duplicates are removed by bundle identifier and path, and Launchpad names are kept. With **Follow application folders** it skips Launchpad and lists only the apps in those folders, by name; from macOS 26 on, Launchpad is replaced by the system's Apps view and the old database is no longer updated, so this source better reflects what's currently installed. Application folders are scanned in the background, at most once every 30 seconds, and can be refreshed manually in Settings; this is independent of the DOCK list. APP's hidden apps, manually added apps, independent list, already-announced new apps and the old list kept for restoring are saved under `apps` in `state.json`; new tabs are saved in `customModules`, and hidden tabs in `hiddenModules`. An older configuration without these fields is treated as following, with everything visible.
 
-Launchpad 数据库属于系统内部格式，不保证在所有 macOS 版本可读；失败时自动使用应用目录，并在设置中显示实际来源。此标签不是原生 Launchpad 文件夹和页面的完整复刻。macOS Tahoe 的系统应用浏览入口见[Apple 官方说明](https://support.apple.com/guide/mac-help/mh35840/mac)。
+The Launchpad database is an internal system format and isn't guaranteed to be readable on every macOS version; if reading fails, the app falls back to the application folders automatically and shows the actual source in Settings. This tab isn't a full replica of native Launchpad folders and pages. For the system app browser in macOS Tahoe, see [Apple's guide](https://support.apple.com/guide/mac-help/mh35840/mac).
 
-DOCK 下方的运行区域从系统当前运行列表读取普通应用，排除后台进程、仅驻留菜单栏的工具和 DockPalette 自身；临时列表不写入常用应用配置。去重在搜索之前使用完整固定列表完成，名称或搜索别名不同也不会重新出现；剩余运行项保留本次运行期间的已有顺序，新应用追加；不会复刻原生 Dock 的临时排列。0.5.0 将旧 RUN 标签合并到 DOCK：标签排序中取原 DOCK / RUN 首次出现的位置，其余模块顺序保留；原颜色值仍保存，独立 RUN 入口和配色控件隐藏。
+The running area at the bottom of DOCK reads regular apps from the system's current list of running apps, excluding background processes, menu-bar-only tools and DockPalette itself; this temporary list is never written into the saved app lists. Deduplication against the full pinned list happens before search, so a duplicate doesn't come back even if its name or search alias differs; the remaining running items keep their existing order for this session, and new apps are appended; the native Dock's temporary arrangement isn't replicated. 0.5.0 merged the old RUN tab into DOCK: in the tab order, the merged tab takes the position where DOCK or RUN first appeared, and the order of the other modules is kept; the old color values are still stored, while the separate RUN entry and its color controls are hidden.
 
-标签使用稳定 ID、独立顺序和内容类型；定向打开入口支持指定模块 ID。随记与查词未包含在本版，后续接入方式见 [模块扩展说明](docs/MODULES.md)。
+Tabs use stable IDs, their own order and a content type; the targeted open entry point accepts a specific module ID. Quick notes and word lookup aren't included in this version; see the [module extension notes](docs/MODULES.md) for how they would be added later.
 
-应用打开后所在屏幕和 Space 由 macOS 与目标应用处理；本工具不移动原生 Dock，也不搬动目标应用窗口。面板使用非激活 NSPanel 与全屏辅助窗口行为，特殊独占全屏程序、系统安全界面不在首版保证范围内。
+Which screen and Space an app opens on is up to macOS and the target app; this tool doesn't move the native Dock or move the target app's windows. The palette uses a non-activating NSPanel with full-screen auxiliary window behavior; special exclusive full-screen programs and system security screens aren't guaranteed in the first version.
 
-## 源代码结构
+## Source layout
 
-- `Sources/DockPaletteCore`：应用模型、Dock 配置解析、文件保存、面板布局、手势状态机。
-- `Sources/DockPalette`：AppKit 生命周期、菜单栏与面板、SwiftUI 管理界面、快捷键、手势和应用启动。
-- `Tests/DockPaletteCoreTests`：导入、排序身份、配置安全、屏幕边界及手势取消流程测试。
-- `Tests/DockPaletteTests`：应用层测试，包括配置存储与 Dock 同步（只用临时目录和模拟的 Dock）、快捷键录入、图标缓存、搜索和渲染。
-- `Resources`：应用包信息。
-- `scripts`：原生应用打包与图标生成。
-- `docs`：第一版范围与验证记录。
+- `Sources/DockPaletteCore`: app model, Dock configuration parsing, file saving, palette layout and the gesture state machine.
+- `Sources/DockPalette`: AppKit lifecycle, menu bar and palette, the SwiftUI management interface, shortcuts, gestures and app launching.
+- `Tests/DockPaletteCoreTests`: tests for import, ordering identity, configuration safety, screen bounds and gesture cancellation.
+- `Tests/DockPaletteTests`: app-level tests, including configuration storage and Dock sync (using only temporary folders and a simulated Dock), shortcut recording, the icon cache, search and rendering.
+- `Resources`: app bundle information.
+- `scripts`: native app packaging and icon generation.
+- `docs`: first-version scope and validation records.

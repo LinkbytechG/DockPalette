@@ -6,3 +6,5 @@ build/
 *.xcuserstate
 xcuserdata/
 .codebase-memory/
+# Local-only Chinese originals of the docs (not published)
+/Private/

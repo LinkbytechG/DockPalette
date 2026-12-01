@@ -1,304 +1,304 @@
-# 验证记录
+# Validation log
 
-## 0.6.5：可选的 Dock 图标
+## 0.6.5: Optional Dock icon
 
-- `swift test --scratch-path ~/Library/Caches/DockPalette/swift`：178 项 XCTest 全部通过，无编译警告。新增覆盖：Dock 图标默认关闭，保存后读回一致，旧文件缺少该项或值损坏时按关闭处理。
-- `./scripts/build.sh`：0.6.5 / build 29 打包，`codesign --verify --strict` 通过。
-- 测试副本（独立数据目录，用辅助功能操作，不移动鼠标）：默认是只在菜单栏的辅助应用，Dock 里没有它；在“关于 → Dock 图标”打开开关后，立即变成普通应用，Dock 出现“DockPalette Test”，配置写入 `showsDockIcon: true`，设置窗口保持在前。关闭设置窗口、让 Claude 在前台后按 Dock 图标：第一次打开面板，第二次收起并把焦点还给 Claude，第三次再打开，按 Esc 收起后焦点同样回到 Claude。设置窗口开着时收起面板，焦点留在设置窗口。
-- 未验证：真实鼠标点击 Dock 图标（面板开着时先触发“点外面收起”，再由重新打开事件判断不再弹出）与 Dock 右键菜单。尝试用模拟点击验证时，主屏正全屏显示，Dock 收在屏幕下边缘外，辅助功能给出的图标位置落在下方 AU16T 屏幕的 VNC Viewer 窗口上，两次点击进了 VNC Viewer；已停止，改由用户实际试用。
+- `swift test --scratch-path ~/Library/Caches/DockPalette/swift`: all 178 XCTest tests pass, no compiler warnings. New coverage: the Dock icon is off by default, reads back the same after saving, and is treated as off when an old file lacks the field or the value is corrupt.
+- `./scripts/build.sh`: packaged 0.6.5 / build 29; `codesign --verify --strict` passes.
+- Test copy (separate data folder, driven through Accessibility, without moving the mouse): by default it's a menu-bar-only accessory app with no Dock icon; after turning on **About → Dock icon**, it immediately becomes a regular app, "DockPalette Test" appears in the Dock, the configuration records `showsDockIcon: true`, and the Settings window stays in front. With the Settings window closed and Claude in the foreground, pressing the Dock icon: the first press opens the palette, the second hides it and returns focus to Claude, the third opens it again, and pressing Esc hides it with focus likewise returning to Claude. When the palette is hidden while the Settings window is open, focus stays on the Settings window.
+- Not verified: a real mouse click on the Dock icon (with the palette open, "click outside to hide" fires first, and the reopen event then decides not to pop it up again) and the Dock context menu. While trying to verify with simulated clicks, the main screen was showing a full-screen app and the Dock was hidden below the bottom edge of the screen, so the icon position reported by Accessibility landed on a VNC Viewer window on the AU16T screen below, and two clicks went into VNC Viewer; testing stopped and was left to the user's real use.
 
-## 0.6.4：菜单栏菜单对不上图标时在鼠标下方弹出
+## 0.6.4: Menu bar menu opens under the pointer when it doesn't match the icon
 
-- `swift test --scratch-path ~/Library/Caches/DockPalette/swift`：177 项 XCTest 全部通过，无编译警告。新增覆盖：点在系统记录的图标上（含边缘）保留系统位置；记录停在屏幕右上角、点击在别处或另一块屏幕时，菜单在该屏菜单栏下方、鼠标下面打开；菜单栏高度按刘海屏和自动隐藏菜单栏计算。
-- `./scripts/build.sh`：0.6.4 / build 28 打包，`codesign --verify --strict` 通过。
-- 现象核实（只读）：用户日常 DockPalette 的菜单栏项被系统记录在主屏 x 2245～2269、y 3，正是屏幕右上角，菜单就从这里弹出。
-- 测试副本：用辅助功能按下菜单栏项（非鼠标操作，走系统路径），菜单在图标正下方打开（图标 x 1041，菜单窗口 x 1036、y 31），三项菜单正常，按 Esc 关闭。用临时测试（未提交）按兜底方式在主屏 x 1500 处打开菜单：菜单窗口左边在 1489、顶部 y 31，与系统菜单同高；最初顶部高出 5 点，已按菜单窗口上边距下移。真实点击被系统记错位置的图标，需要在日常使用中确认。
+- `swift test --scratch-path ~/Library/Caches/DockPalette/swift`: all 177 XCTest tests pass, no compiler warnings. New coverage: a click on the icon position recorded by the system (including its edges) keeps the system position; when the record is stuck at the screen's top-right corner and the click is elsewhere or on another screen, the menu opens under the pointer, below that screen's menu bar; the menu bar height is computed for notched screens and an auto-hiding menu bar.
+- `./scripts/build.sh`: packaged 0.6.4 / build 28; `codesign --verify --strict` passes.
+- Confirming the symptom (read-only): the system recorded the menu bar item of the user's everyday DockPalette at main-screen x 2245–2269, y 3—exactly the top-right corner of the screen—and that's where the menu popped up.
+- Test copy: pressing the menu bar item through Accessibility (a non-mouse action, which takes the system path) opened the menu right below the icon (icon x 1041, menu window x 1036, y 31), with all three menu items working, and Esc closed it. A temporary test (not committed) opened the menu through the fallback path at x 1500 on the main screen: the menu window's left edge was at 1489 and its top at y 31, the same height as the system menu; at first its top was 5 points too high, and it was moved down by the menu window's top margin. A real click on an icon whose position the system has recorded wrongly still needs to be confirmed in everyday use.
 
-## 0.6.3：彩色菜单栏图标
+## 0.6.3: Full-color menu bar icon
 
-- `swift test --scratch-path ~/Library/Caches/DockPalette/swift`：174 项 XCTest 全部通过，无编译警告。
-- `./scripts/build.sh`：0.6.3 / build 27 打包，`codesign --verify --strict` 通过。
-- 菜单栏图标：用临时测试（未提交）把实际的 `DockPaletteMark.menuBarImage()` 画到浅色、深色和用户紫色菜单栏底色上，与应用图标一致（深色底、三档青色、一块橙色），不是模板图像，不被系统染色。测试副本启动后，辅助功能读到它的菜单栏项（24 × 24 点）；用户的菜单栏工具把新项目收进了折叠区，所以没在真实菜单栏截到图标。
+- `swift test --scratch-path ~/Library/Caches/DockPalette/swift`: all 174 XCTest tests pass, no compiler warnings.
+- `./scripts/build.sh`: packaged 0.6.3 / build 27; `codesign --verify --strict` passes.
+- Menu bar icon: a temporary test (not committed) drew the actual `DockPaletteMark.menuBarImage()` on light, dark and the user's purple menu bar backgrounds; it matches the app icon (dark background, three shades of cyan, one orange square), isn't a template image and isn't tinted by the system. After the test copy launched, Accessibility read its menu bar item (24 × 24 points); the user's menu bar tool put the new item into its collapsed area, so the icon wasn't captured in the real menu bar.
 
-## 0.6.2：标签滚轮方向、无需按键切换、侧边标签点击与宽面板拖动翻页
+## 0.6.2: Tab scroll direction, keyless switching, sidebar tab clicks and wide-palette drag paging
 
-- `swift test --scratch-path ~/Library/Caches/DockPalette/swift`：174 项 XCTest 全部通过，无编译警告。新增覆盖：“无需按键”须显式开启，旧配置里的空组合仍不接管滚动，损坏的新字段按默认值读取；共享滚动时，水平接触（含开始、结束与惯性）原样交给翻页，垂直接触只切换一次并占用其余输入，普通滚轮一格即切换，横向滚轮仍翻页；侧边标签命中区域与绘制位置一致（搜索栏旁、标签间隙、卡片内都不算）；原生滚轮事件按系统方向转换；宽页面（1440 点）慢拖 150 点即翻页、120 点返回，默认 5 列页面（472 点）仍按 28% 判断。
-- `./scripts/build.sh`：0.6.2 / build 26 打包，`codesign --verify --strict` 通过。
-- 真实呼出实测（用户在场，屏幕解锁，Claude 在前台，面板不激活应用）：用只向测试面板投递的 CGEvent 脚本按住组合键并移动指针呼出面板，再点击、拖动、滚动；每次投递前确认目标点在面板窗口内。数据用测试数据目录和用户 `state.json` 的副本（16 × 8、64 点图标、自定义标签颜色、Control + Option 呼出）；原文件校验和不变。
-  - 拖动翻页的根因：0.6.1 在用户的 1484 点宽面板上，400 点的拖动只有 3/7 次翻页（日常 0.6.1 本体 3/6，测试副本同样失败，与鼠标事件监听无关）；800 点的拖动 8/8 成功。原因是翻页距离按页宽 28% 算，16 列网格页宽 1440 点，要拖 403 点，否则只能靠松手速度，常常回弹。在 516 点宽的默认面板上同样的拖动总能翻页，所以早先只在小面板上测过没发现。0.6.2 把这段距离封顶为 140 点：400 点拖动 8/8、200 点拖动 4/4 正确翻页，往回拖返回上一页，拖动不启动应用、面板保持打开。
-  - 侧边标签：0.6.2 中 DOCK → fp → DOCK、DOCK → APP 单击即切换；按住 Control + Option 点击也切换。0.6.1 在同样的模拟点击下也能切换，没能复现“点不动”，日常使用中请再确认。
-  - 标签滚轮：Control + 滚轮朝自己滚一格从 APP 选到上一个 DOCK，反向滚一格回到 APP，与 0.6.1 相反（自然滚动开启）；不按 Control 时不切换。改为“无需按键”后，直接滚轮同样切换，Control + 滚轮不再切换，横向滚轮连续 16 格在 APP 页之间来回翻页且标签不变。
-- 面板窗口层级实际是 3（浮动面板），不是代码里先设的弹出菜单层级：`isFloatingPanel = true` 会改写层级。本版未改。
+- `swift test --scratch-path ~/Library/Caches/DockPalette/swift`: all 174 XCTest tests pass, no compiler warnings. New coverage: "No key needed" has to be turned on explicitly, an empty combination in an old configuration still doesn't take over scrolling, and a corrupt new field reads as the default; with shared scrolling, horizontal contacts (including begin, end and momentum) are passed on unchanged to paging, a vertical contact switches only once and consumes the rest of its input, one notch of a regular wheel switches, and horizontal wheel scrolling still pages; sidebar tab hit areas match where the tabs are drawn (next to the search bar, the gaps between tabs and the inside of cards don't count); native wheel events are converted using the system direction; on a wide page (1440 points), a slow 150-point drag turns the page and a 120-point drag returns, while the default 5-column page (472 points) still uses 28%.
+- `./scripts/build.sh`: packaged 0.6.2 / build 26; `codesign --verify --strict` passes.
+- Real summon tests (user present, screen unlocked, Claude in the foreground, the palette not activating the app): a CGEvent script that posts only to the test palette held the key combination and moved the pointer to summon the palette, then clicked, dragged and scrolled; before each post it confirmed the target point was inside the palette window. The data came from a test data folder and a copy of the user's `state.json` (16 × 8, 64-point icons, custom tab colors, Control + Option activation); the original file's checksum didn't change.
+  - Root cause of the drag paging problem: in 0.6.1, on the user's 1484-point-wide palette, a 400-point drag turned the page only 3 out of 7 times (3/6 in the everyday 0.6.1 itself; the test copy failed the same way, so it wasn't related to the mouse event listener), while 800-point drags succeeded 8/8. The page-turn distance was 28% of the page width; a 16-column grid's page is 1440 points wide, which needs a 403-point drag, otherwise it had to rely on release velocity and often sprang back. On the 516-point-wide default palette the same drag always turned the page, which is why earlier tests on small palettes missed it. 0.6.2 caps that distance at 140 points: 400-point drags turned the page correctly 8/8 and 200-point drags 4/4, dragging back returned to the previous page, dragging didn't launch apps, and the palette stayed open.
+  - Sidebar tabs: in 0.6.2, DOCK → fp → DOCK and DOCK → APP switch with a single click; clicking while holding Control + Option also switches. 0.6.1 also switched under the same simulated clicks, so "clicks not working" couldn't be reproduced; please confirm again in everyday use.
+  - Tab scroll wheel: one notch of Control + wheel toward yourself went from APP to the previous tab, DOCK, and one notch the other way returned to APP—the opposite of 0.6.1 (natural scrolling on); without Control it doesn't switch. After switching to "No key needed", the plain wheel switches too, Control + wheel no longer switches, and 16 consecutive horizontal wheel notches paged back and forth between APP pages without changing the tab.
+- The palette window level is actually 3 (floating panel), not the pop-up menu level that the code sets first: `isFloatingPanel = true` overrides the level. Not changed in this version.
 
-## 0.6.1：编辑按钮、Dock 区域开关、英文输入法与新 Logo
+## 0.6.1: Edit buttons, Dock area switches, English input source and new logo
 
-- `swift test --scratch-path ~/Library/Caches/DockPalette/swift`：170 项 XCTest 全部通过，无编译警告。新增覆盖 Dock 区域开关至少保留一个（含两个都关的配置自动恢复固定区）、只显示一个区域时的整片网格与行数、只显示运行中时列出全部运行应用、英文输入法开关默认关闭并持久化。
-- `./scripts/build.sh`：0.6.1 / build 25 打包，`codesign --verify --strict` 通过。
-- 原生界面（改名 bundle ID 的测试副本，独立数据目录，用户点击、截取真实窗口）：设置窗口与面板左上角换成新 Logo；Dock 页“面板显示”两个开关；标签页新增标签行的“编辑”“删除”为带图标按钮；关掉“运行中”后 DOCK 面板只显示 30 个固定应用，一页 6 行。菜单栏单色图标按同一绘制代码渲染检查，浅色与深色菜单栏下均清晰。
-- 英文输入法：打开开关后呼出面板，系统输入法由 `com.tencent.inputmethod.wetype.pinyin` 切到 `com.apple.keylayout.ABC`，搜索框直接输入英文；按 Esc 关闭后恢复为原来的拼音输入法。
+- `swift test --scratch-path ~/Library/Caches/DockPalette/swift`: all 170 XCTest tests pass, no compiler warnings. New coverage: the Dock area switches keep at least one on (including a configuration with both off automatically restoring the pinned area), the whole-sheet grid and row counts when only one area is shown, listing all running apps when only Running is shown, and the English input switch being off by default and persisted.
+- `./scripts/build.sh`: packaged 0.6.1 / build 25; `codesign --verify --strict` passes.
+- Native UI (a test copy with a renamed bundle ID and a separate data folder; the user clicked, and real windows were captured): the Settings window and the palette's top-left corner show the new logo; the Dock page has the two "Show in palette" switches; the new-tab rows on the Tabs page have icon buttons for "Edit" and "Delete"; with "Running" turned off, the DOCK palette shows only the 30 pinned apps, 6 rows per page. The monochrome menu bar icon was rendered from the same drawing code and checked: clear in both light and dark menu bars.
+- English input source: with the switch on, summoning the palette switched the system input source from `com.tencent.inputmethod.wetype.pinyin` to `com.apple.keylayout.ABC`, and the search field took English input directly; after closing with Esc, it went back to the original Pinyin input method.
 
-## 0.6.0：设置整改（Dock / APP / 标签）与新图标
+## 0.6.0: Settings overhaul (Dock / APP / Tabs) and new icon
 
-- `swift test --scratch-path ~/Library/Caches/DockPalette/swift`：167 项 XCTest 全部通过，无编译警告。新增覆盖 APP 跟随与独立维护、隐藏/添加/移除、新安装只提示、重新同步等待所选来源的完整扫描且空结果不替换、恢复之前的列表、切换来源重新扫描；Dock 列表沿用同一规则（跟随时隐藏与手动添加、改回独立维护时合并、隐藏的固定应用进入运行区）；标签显示规则（至少 1 个、最多 6 个）、新增标签的新建/改名/删除与名称宽度；隐藏应用与隐藏标签仍可全局搜索；旧配置缺少新字段时行为不变。
-- 用户真实 `state.json` 的只读副本由新版解码：40 个 Dock 应用、16 列 × 8 行、Control + Option 呼出方式都保留，写出再读回一致；原文件校验和不变。
-- `./scripts/build.sh`：0.6.0 / build 24 打包，`codesign --verify --strict` 通过；应用图标改为深色底 3×3 青色方块加一块橙色。
-- 原生界面：复制新包、改用 `local.jacky.DockPalette.test` bundle ID，并以空的 `DOCKPALETTE_DATA_DIR` 启动，日常配置未触碰。由用户逐步点击、截取真实窗口检查：Dock 页（同步方式、显示开关、重新同步与添加）；APP 页（三种同步方式、隐藏与“显示已隐藏”、独立维护、重新同步确认框、只用应用目录重扫 316 个应用、恢复入口）；标签页（显示开关、新增标签、从全部应用中选择、隐藏 APP）；面板（侧栏只显示 DOCK 与新增标签、全局搜索找到已隐藏的“邮件”、新增标签的应用网格）。
-- 检查中修正两处：标签顺序每行的显示开关被分组表单撑满整行，改为固定宽度并与箭头对齐；只用应用目录时系统应用显示英文名（Mail），Info.plist 增加 `CFBundleAllowMixedLocalizations` 后按系统语言显示（邮件、日历、终端），Dictionary、Font Book 等在本机访达中同样为英文，保持一致。
-- 电脑控制工具无法选中仅在菜单栏显示的应用，系统 UI 脚本也没有辅助功能权限，界面操作由用户完成。
+- `swift test --scratch-path ~/Library/Caches/DockPalette/swift`: all 167 XCTest tests pass, no compiler warnings. New coverage: APP following and independent maintenance; hiding, adding and removing; new installs being only announced; resync waiting for the complete scan of the selected source and not replacing the list with empty results; restoring the previous list; rescanning when the source changes. The Dock list follows the same rules (hiding and manual adding while following, merging when switching back to independent, hidden pinned apps going to the running area). Tab visibility rules (at least 1, at most 6); creating, renaming and deleting new tabs and their name width; hidden apps and hidden tabs remaining searchable globally; behavior unchanged when an old configuration lacks the new fields.
+- A read-only copy of the user's real `state.json` was decoded by the new version: 40 Dock apps, 16 columns × 8 rows and the Control + Option activation were all kept, and writing it out and reading it back matched; the original file's checksum didn't change.
+- `./scripts/build.sh`: packaged 0.6.0 / build 24; `codesign --verify --strict` passes; the app icon changed to a 3×3 grid of cyan squares plus one orange square on a dark background.
+- Native UI: copied the new bundle, changed it to the `local.jacky.DockPalette.test` bundle ID and launched it with an empty `DOCKPALETTE_DATA_DIR`, without touching the everyday configuration. The user clicked step by step while real windows were captured, checking: the Dock page (sync mode, visibility switches, resync and adding); the APP page (the three sync modes, hiding and "Show hidden", independent maintenance, the resync confirmation dialog, rescanning 316 apps from the application folders only, the restore entry); the Tabs page (visibility switches, new tab, choosing from all apps, hiding APP); the palette (the sidebar showing only DOCK and the new tab, global search finding the hidden Mail (邮件), the new tab's app grid).
+- Two fixes came out of the check: the visibility switch on each tab-order row was stretched across the whole row by the grouped form, so it now has a fixed width and lines up with the arrows; when only the application folders were used, system apps showed English names (Mail), and after adding `CFBundleAllowMixedLocalizations` to Info.plist they show in the system language (邮件, 日历, 终端); Dictionary, Font Book and some others are also in English in Finder on this Mac, so they stay consistent.
+- The computer control tool couldn't select an app that only shows in the menu bar, and system UI scripting had no Accessibility permission, so the UI was operated by the user.
 
-## 0.5.10：标签配色分组布局
+## 0.5.10: Grouped layout for tab colors
 
-- “标签颜色”中的选中/未选中控件分成两组，利用可用横向空间将未选中组右移，中间增加 34 点高的竖向分隔线。组标题改为粗体主文字色，浅色外观显示黑色，深色外观随系统变亮。色块、预览与恢复按钮保留原尺寸，配色数据和点击逻辑不变。
-- `swift test --scratch-path build/swift`：现有 135 项测试通过；本次仅调整展示布局，未增加镜像实现的测试。
-- 正常退出旧应用并用独立进程检查确认后，Release 打包及严格签名验证通过。原生关于页确认 0.5.10 / build 23；功能标签页在实际窗口中显示两组分隔、右移后的未选中控件、黑色粗体标题，四个色块与预览/恢复按钮完整。设置停留在标签颜色区域。测试前后实时配置完全一致，保留用户当前的全局搜索选择及原配色。
+- In "Tab colors", the selected/unselected controls were split into two groups, using the available horizontal space to move the unselected group to the right, with a 34-point-tall vertical divider between them. Group titles became bold, in the primary text color: black in light appearance and lighter with the system in dark appearance. Swatches, previews and reset buttons keep their size; the color data and click logic are unchanged.
+- `swift test --scratch-path build/swift`: the existing 135 tests pass; this change only adjusts the display layout, and no tests that mirror the implementation were added.
+- After the old app was quit normally and a separate process check confirmed it had exited, the Release package and strict signature verification passed. The native About page confirmed 0.5.10 / build 23; in the real window, the feature tabs page showed the two groups with the divider, the unselected controls moved right, the black bold titles, and all four swatches with the preview/reset buttons. Settings were left on the tab colors area. The live configuration was identical before and after testing, keeping the user's current global search choice and the original colors.
 
-## 0.5.9：当前标签与全局搜索
+## 0.5.9: Current-tab and global search
 
-- 功能标签设置增加紧凑的两段搜索范围选项，默认当前标签，缺失新字段的旧配置保留原行为。全局查询合并固定、运行与 APP 索引，筛选后按应用身份或路径去重；名字别名可命中，固定匹配优先。查询、列表变化时更新结果，拖动和悬停不重建搜索索引。
-- 全局查询在当前窗口内使用统一网格，DOCK 按原有高度计算可放行数，清空或仅空白时恢复上下分区；切换范围保留查询并重置选择/页码。已有按标签缓存宿主、Tab 选择图标与翻页动画路径保留。
-- `swift test --scratch-path build/swift`：135 项 XCTest 全部通过。新增 6 项覆盖当前/全局范围差异、从两个标签搜索、bundle/path 去重及不同名称匹配、目录和运行列表更新、选择打开路由、跨页后清空恢复、不同高度/间距的整行适配、旧配置兼容及范围持久化。
-- 用户解锁后通过 CUA 正常退出旧版，独立只读进程检查确认退出，再执行 `./scripts/build.sh` 打包。0.5.9 / build 22 启动成功，原生关于页显示 0.5.9，严格签名校验通过。
-- 原生设置确认紧凑分段选项与说明：默认为当前标签；DOCK 搜索 Automator 无结果，改为全局后显示自动操作及两个 bundle identifier 含 Automator 的工作流应用。搜索 Google Chrome 时 Chrome 本身只出现一次，另外命中其关联应用。查询 app 得到 145 项/2 页，鼠标拖到第 2 页后图标正常；清空后恢复 40 固定/16 运行的上下分区，窗口尺寸不变。APP 标签下全局搜索得到同样结果，普通 Tab 两次仍选第二个图标，未切换标签或启动应用。
-- 全局选项经实时配置只读检查确认为 `global`，验证后通过界面恢复为默认 `currentTab`，并将设置留在“功能标签”页。比较测试前后配置，除新增搜索字段外其余设置语义一致（修饰键 Set 的 JSON 顺序可能变化）；40 项固定应用内容/顺序哈希保持 b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202。未修改系统辅助功能权限；侧键授权问题不属于本次搜索功能的完成项。
+- The feature tabs settings gained a compact two-segment search scope option, defaulting to the current tab; old configurations missing the new field keep the previous behavior. Global queries merge the pinned, running and APP indexes and deduplicate the filtered results by app identity or path; name aliases can match, and pinned matches come first. Results update when the query or lists change; dragging and hovering don't rebuild the search indexes.
+- Global queries use a unified grid inside the current window, with DOCK computing how many rows fit from its existing height; clearing, or leaving only whitespace, restores the top/bottom split; switching scope keeps the query and resets the selection/page. The existing per-tab cached hosts, Tab selecting icons and the page animation path are kept.
+- `swift test --scratch-path build/swift`: all 135 XCTest tests pass. Six new tests cover the difference between current and global scope, searching from both tabs, bundle/path deduplication and matching different names, catalog and running list updates, routing when opening a selection, clearing after crossing pages restoring the layout, whole-row fitting at different heights/spacings, old configuration compatibility and scope persistence.
+- After the user unlocked the Mac, the old version was quit normally via CUA, a separate read-only process check confirmed it had exited, and then `./scripts/build.sh` packaged the app. 0.5.9 / build 22 launched successfully, the native About page showed 0.5.9, and the strict signature check passed.
+- Native Settings confirmed the compact segmented option and its description: the default is the current tab; searching Automator in DOCK found nothing, and after switching to global it showed Automator (自动操作) and two workflow apps whose bundle identifiers contain Automator. Searching Google Chrome showed Chrome itself only once, plus its related apps. The query "app" gave 145 items / 2 pages, and after dragging to page 2 with the mouse the icons were fine; clearing restored the 40 pinned / 16 running split, with the window size unchanged. Global search under the APP tab gave the same results, and two plain Tabs still selected the second icon, without switching tabs or launching apps.
+- A read-only check of the live configuration confirmed the global option as `global`; after validation it was restored through the UI to the default `currentTab`, with Settings left on the "feature tabs" page. Comparing the configuration before and after testing, all settings other than the new search field were semantically the same (the JSON order of the modifier-key set may change); the content/order hash of the 40 pinned apps stayed b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202. System Accessibility permissions weren't modified; the side-button authorization issue isn't part of completing this search feature.
 
-## 0.5.8：跨页面保留图标与复用标签界面
+## 0.5.8: Keeping icons across pages and reusing tab views
 
-- 图标闪回虚线占位图的剩余路径：0.5.6/0.5.7 的弱登记仅保证仍被页面持有的资产不重建；APP 有 380 项，超过普通缓存的 256 项阈值，离开页面后已无强持有的图标仍可丢失。增加独立于视图的活动目录保留，预算 128 MiB、按最近使用回收；移出合并目录的项目释放额外持有。固定、运行与 APP 列表在后台分批预热，显示页提升加载优先级，读取和位图解码不在主线程进行。
-- 新回归覆盖 380 项全部加载后销毁页面持有者、清空 NSCache、倒序及正序返回所有项目：每个资产立即已有位图，解码请求仍为 380；另检查移除目录项目的释放、内存预算及分辨率升级。保留既有整页像素取样、相邻页面集合和连续动画检查。
-- 对 0.5.7 的实际运行进程进行只读 `sample`，重复 12 次 Control＋Tab 时，输入处理路径有 1905 个采样，其中 1883 个落在标签触发的窗口尺寸调整，主要为同步 SwiftUI 布局及焦点遍历。最终实现让 DOCK / APP 各自保留交互模型与宿主视图，已创建的宿主保持挂载，仅切换可见性；手动管理尺寸，并在改尺寸之后才发布搜索/页码重置，避免同步冲刷变动中的网格。
-- 最终包在两标签均已打开过的条件下，重新以 1 ms 间隔采样 12 次 Control＋Tab：输入处理路径为 204 个采样，窗口挂载/尺寸更新分支约 89 个，主要剩余开销为进入 DOCK 时读取运行应用。原始只读采样分别保存在开发机 `/tmp/DockPalette-0.5.7-switch.sample.txt` 与 `/tmp/DockPalette-0.5.8-mounted-tabs.sample.txt`。这是同机采样路径对照，采样期间还包含空闲时间；不是每次点击精确延时、屏幕帧率或全场景提速承诺。
-- 搜索改用原生 NSTextField：面板成为 key 后按焦点令牌恢复字段编辑器，隐藏标签和后台窗口不能抢焦点；输入时不反复重设编辑器。新增不显示窗口、不改变实际系统焦点的测试，覆盖后台等待、重复请求、脱离/重新挂载、隐藏/显示、Command-F 重新请求。触控板观察者原有隐藏祖先过滤保留，旧的无阶段滚动计时器在标签隐藏后按取消结束。
-- `swift test --scratch-path build/swift` 最终完整运行 129 项 XCTest 全部通过，无编译警告。验证期间一次原有原生动画检查仅取到 3 个中间帧，未达到大于 3 的断言；没有降低断言，随后完整重跑通过。该测试依赖实际主线程/显示调度，不据此声称硬件不会丢帧。
-- 通过 CUA 正常退出旧进程，独立只读进程检查确认退出后执行 `./scripts/build.sh`，0.5.8 / build 21 打包成功。最终原生关于页确认版本 0.5.8，严格签名检查通过。
-- 最终原生包：APP 380 项 / 5 页，连续从第 1 页拖到第 5 页并逐页返回，共 8 次；页尾和返回首页的截图未见虚线占位图。反复通过点击与 Control＋Tab 切换 DOCK / APP，布局和运行数量正常。输入 zed 与 chrome 正确筛选；切走再返回时搜索清空、回到首页并可直接输入；点击后 Command-F 恢复搜索。两次普通 Tab 仍只选中第二个图标。全程未启动测试应用或改变固定列表。
-- 本轮没有修改实时配置。保留每行 10 个、APP 8 行、固定 5 行、运行 3 行、图标 48、间距 3、隐藏名称、Control＋滚轮、独立红色 4 点运行标记及自定义标签配色。40 个固定项目的内容/顺序 SHA-256（按 Python json.dumps 默认空白、ensure_ascii=True、sort_keys=True）仍为 b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202。静态截图和自动输入不能排除所有单帧问题，也不等同于实体 Magic Trackpad 手感测量。
+- The remaining path for icons flashing back to dashed placeholders: the weak registration in 0.5.6/0.5.7 only guaranteed that assets still held by a page weren't rebuilt; APP has 380 items, more than the ordinary cache's 256-item threshold, so icons with no strong holder after leaving a page could still be lost. Added active-catalog retention that is independent of views, with a 128 MiB budget and least-recently-used reclamation; items removed from the merged catalog release the extra hold. The pinned, running and APP lists are prewarmed in background batches, the visible page raises its loading priority, and reading and bitmap decoding happen off the main thread.
+- A new regression test loads all 380 items, destroys the page holders, clears NSCache, then returns to every item in reverse and forward order: every asset immediately has its bitmap, and decode requests stay at 380; it also checks the release of removed catalog items, the memory budget and resolution upgrades. The existing whole-page pixel sampling, adjacent page set and continuous animation checks are kept.
+- A read-only `sample` of the running 0.5.7 process while pressing Control + Tab 12 times: the input handling path had 1905 samples, 1883 of them in the window resize triggered by the tab, mainly synchronous SwiftUI layout and focus traversal. In the final implementation, DOCK / APP each keep their interaction model and host view; hosts that have been created stay mounted and only toggle visibility; size is managed manually, and the search/page reset is published only after resizing, avoiding a synchronous flush of the grid while it changes.
+- With both tabs already opened once, the final package was sampled again at 1 ms intervals over 12 Control + Tab presses: 204 samples on the input handling path, about 89 in the window mount/resize branch, with the main remaining cost being reading the running apps when entering DOCK. The raw read-only samples are saved on the development machine at `/tmp/DockPalette-0.5.7-switch.sample.txt` and `/tmp/DockPalette-0.5.8-mounted-tabs.sample.txt`. This compares sampled paths on the same machine, and the sampling also includes idle time; it isn't an exact per-click latency, a screen frame rate or a promise of speedups in every scenario.
+- Search switched to a native NSTextField: once the palette becomes key, the field editor is restored through a focus token, and hidden tabs and background windows can't steal focus; typing doesn't keep resetting the editor. New tests that show no window and don't change the real system focus cover waiting in the background, repeated requests, detaching/remounting, hiding/showing and Command-F requesting again. The trackpad observer's existing hidden-ancestor filter is kept, and old phase-less scroll timers end as cancelled once their tab is hidden.
+- `swift test --scratch-path build/swift`: the final full run of 129 XCTest tests all passed, no compiler warnings. During validation, one existing native animation check captured only 3 intermediate frames, short of its greater-than-3 assertion; the assertion wasn't lowered, and a full rerun then passed. That test depends on real main-thread/display scheduling, so it isn't used to claim the hardware never drops frames.
+- The old process was quit normally via CUA, a separate read-only process check confirmed it had exited, and then `./scripts/build.sh` packaged 0.5.8 / build 21 successfully. The final native About page confirmed version 0.5.8, and the strict signature check passed.
+- Final native package: APP has 380 items / 5 pages; dragged continuously from page 1 to page 5 and back page by page, 8 times in total; screenshots at the last page and back on the first page showed no dashed placeholders. Switching DOCK / APP repeatedly by clicking and with Control + Tab, the layout and running counts were normal. Typing zed and chrome filtered correctly; after switching away and back, the search was cleared, back on the first page and ready for typing; after a click, Command-F restored search. Two plain Tabs still selected only the second icon. No test app was launched and the pinned list wasn't changed at any point.
+- The live configuration wasn't modified this round. Kept 10 per row, APP 8 rows, pinned 5 rows, running 3 rows, icon 48, spacing 3, names hidden, Control + scroll wheel, a separate red 4-point running marker and the custom tab colors. The content/order SHA-256 of the 40 pinned items (using Python json.dumps default whitespace, ensure_ascii=True, sort_keys=True) is still b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202. Static screenshots and automated input can't rule out every single-frame issue, and aren't the same as measuring the feel of a physical Magic Trackpad.
 
-## 0.5.7：稳定翻页页面集合与 Control＋滚轮切换标签
+## 0.5.7: Stable page sets for page turns and Control + scroll wheel tab switching
 
-- 排查到相邻翻页中途的一处额外开销：0.5.6 使用连续位置四舍五入来切换三页集合，越过半页就会挂载新的相邻页面；松手时还会提前请求目标页的新邻居。改为相邻手势及停靠动画期间保持同一组页面，提交页码后再准备新邻居；整组网格在帧时钟外进行 Equatable 复用，每帧只更新外层平移。远距离点击页码保留最多三页的滑动窗口，原物理动画参数与布局参数不变。
-- `swift test --scratch-path build/swift`：125 项 XCTest 全部通过，无编译警告。新增 10 项检查覆盖页面集合跨半页保持稳定、动画重新抓取、远距离有界回退、旧配置默认值及组合键保存、精确匹配/关闭/空组合、滚轮连续输入防连跳、精细滚动阈值与水平抖动、惯性及取消、忽略在面板外开始的接触尾部、按顺序循环及未来四模块场景，以及原生滚轮事件转换。
-- 新增真实 `PaletteMovingPageStrip` / `PalettePageStrip` 渲染检查：在不可见测试窗口中载入 380 项合成目录、每页 80 项，当前及两邻页共请求 240 个图标；动画经过多个中间帧且超过半页后，请求数仍为 240。明确提交后才增加至 320，确认新一批 80 个图标不在动画中途准备。该检查验证工作发生的时机，不是物理屏幕帧率或提速百分比测量。
-- 滚轮路由只处理本面板的滚动事件，默认精确匹配 Control，页内触控板监听让出匹配组合键，避免同时翻图标页。向上/下按用户标签顺序选择上/下一项并首尾循环；普通滚轮停顿超过 220 ms 才开始下一次连续输入，精细滚动每次接触最多切换一次并忽略惯性。普通 Tab / Shift＋Tab 继续选择图标。
-- 通过 CUA 正常退出旧版，只读进程检查确认退出后，`./scripts/build.sh` 打包成功；0.5.7 / build 20 的 `codesign --verify --deep --strict --verbose=2` 通过。通过 CUA 启动最终包，在原生关于页确认 0.5.7。
-- 原生“功能标签”页确认新增开关及 Control / Option / Shift / Command 紧凑多选按钮：默认开启、仅 Control 选中；临时加选 Option，实时配置读回为 Control＋Option；取消 Option 后关闭开关，四个按钮禁用，重新启用后恢复默认 Control。原有标签配色、Logo 与布局正常。
-- 原生 APP 为 380 项 / 5 页，从图标区域连续拖动至第 5 页再返回第 1 页，共 8 次；各页图标完整，没有误启动应用。另检查第 1 页按钮直接跳第 5 页正常。Control＋Tab 从 DOCK 切到 APP，连续两次 Tab 只选中第二个图标且仍在 APP；Control＋Shift＋Tab 返回 DOCK。
-- 当前 CUA 接口不能保持修饰键同时发送滚轮，因此没有将键盘切换测试说成实体 Control＋滚轮实测。原生事件转换测试只在内存中构造 NSEvent/CGEvent，没有向系统投递事件；滚轮状态机及转换路径已验证，实际鼠标/触控板硬件手感仍需使用反馈。截图亦不用于宣称消除了所有单帧停顿。
-- 结束时读回新增 `tabSwitching` 为开启、仅 Control；原有每行 10 个、APP 8 行、固定 5 行、运行 3 行、图标 48、间距 3、隐藏名称、靠近鼠标、呼出绑定、模块顺序、红色 4 点运行标记和自定义标签配色全部保留。40 个固定应用内容/顺序哈希仍为 b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202；未通过 shell 改写实时配置。
+- Found an extra cost in the middle of adjacent page turns: 0.5.6 rounded the continuous position to switch the three-page set, so crossing half a page mounted a new adjacent page, and on release it also requested the target page's new neighbors early. Now the same set of pages is kept during adjacent gestures and the settling animation, and new neighbors are prepared after the page number is committed; the whole grid is reused through Equatable outside the frame clock, and each frame only updates the outer translation. Clicking a distant page indicator keeps a sliding window of at most three pages; the original physics parameters and layout parameters are unchanged.
+- `swift test --scratch-path build/swift`: all 125 XCTest tests pass, no compiler warnings. Ten new checks cover the page set staying stable past half a page, re-grabbing during animation, bounded fallback for distant jumps, old configuration defaults and saving modifier combinations, exact matching/off/empty combinations, preventing repeated jumps from continuous wheel input, fine-scroll thresholds and horizontal jitter, momentum and cancellation, ignoring the tail of contacts that began outside the palette, wrapping in order and a future four-module scenario, and native wheel event conversion.
+- A new rendering check of the real `PaletteMovingPageStrip` / `PalettePageStrip`: an invisible test window loads a 380-item synthetic catalog with 80 items per page, and the current page and its two neighbors request 240 icons. After the animation passes several intermediate frames and more than half a page, requests are still 240. Only after an explicit commit do they rise to 320, confirming the new batch of 80 icons isn't prepared mid-animation. This check verifies when the work happens; it isn't a measurement of the physical screen frame rate or a speedup percentage.
+- Wheel routing only handles this palette's scroll events and by default matches exactly Control; the in-page trackpad listener yields to the matching combination, so icon pages don't turn at the same time. Up/down selects the previous/next tab in the user's order and wraps around; a regular wheel has to pause for more than 220 ms before the next continuous input starts, and fine scrolling switches at most once per contact and ignores momentum. Plain Tab / Shift + Tab still select icons.
+- The old version was quit normally via CUA, a read-only process check confirmed it had exited, and `./scripts/build.sh` packaged successfully; `codesign --verify --deep --strict --verbose=2` passed for 0.5.7 / build 20. The final package was launched via CUA, and the native About page confirmed 0.5.7.
+- The native "feature tabs" page confirmed the new switch and the compact multi-select Control / Option / Shift / Command buttons: on by default with only Control selected; after temporarily adding Option, the live configuration read back Control + Option; after removing Option and turning the switch off, all four buttons were disabled, and turning it back on restored the default Control. The existing tab colors, logo and layout were normal.
+- Native APP has 380 items / 5 pages; dragged continuously from the icon area to page 5 and back to page 1, 8 times in total; the icons on every page were complete and no app was launched by mistake. Also checked that a page button jumps straight from page 1 to page 5. Control + Tab switched from DOCK to APP, two consecutive Tabs selected only the second icon and stayed in APP, and Control + Shift + Tab returned to DOCK.
+- The current CUA interface can't hold modifier keys while sending wheel events, so the keyboard switching test isn't described as a physical Control + scroll wheel test. The native event conversion tests only construct NSEvent/CGEvent in memory and don't post events to the system; the wheel state machine and the conversion path are verified, while the feel on real mouse/trackpad hardware still needs feedback from use. Screenshots aren't used to claim that every single-frame stall is gone.
+- At the end, the new `tabSwitching` read back as on with only Control; the existing 10 per row, APP 8 rows, pinned 5 rows, running 3 rows, icon 48, spacing 3, names hidden, near the pointer, activation bindings, module order, the red 4-point running marker and the custom tab colors were all kept. The content/order hash of the 40 pinned apps is still b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202; the live configuration wasn't rewritten through the shell.
 
-## 0.5.6：APP 图标刷新闪烁
+## 0.5.6: APP icon refresh flicker
 
-- 已复现缓存导致的闪烁路径：旧版保留一个正在显示的图标对象，再请求 380 个其他应用图标，超过 NSCache 的 256 项阈值；再次按原应用取图标时返回了新的空对象，身份回归测试失败。增加仍被页面持有的图标弱引用登记后，同一测试通过。
-- `swift test --scratch-path build/swift`：115 项 XCTest 全部通过，无编译警告。新增 5 项测试覆盖缓存压力、强制淘汰后的对象和位图复用（连续取回 100 次仍只解码一次）、页面释放后可回收、分辨率升级失败保留原图与重试、应用路径变化，以及实际整页渲染。
-- 整页渲染测试使用生产 `PalettePageGrid` 和图标视图，一页 80 个合成图标加载完毕后强制清空缓存，再切换选中项、改变页面水平位移并回到原位。对每个仍在画面内的图标取样，确认图片未消失或退回占位图，总解码次数保持 80。测试不读取或改写用户配置，也不等同于真实触控板/显示器帧率测量。
-- 页内改为完整行列布局，外层仍限制当前及相邻最多三页；按单元格复用使悬停只更新旧、新选中项。正在显示的图片可超出 NSCache 回收阈值继续由页面持有，页面释放后可回收；弱登记定期清理已释放条目。异步读取失败不清空已就绪图片，旧请求不能覆盖新结果。
-- 打包前只读进程检查确认没有运行中的项目应用实例，随后 `./scripts/build.sh` 成功，产物为 0.5.6 / build 19，`codesign --verify --deep --strict --verbose=2` 通过。首次 CUA 启动检查提示 Mac 锁屏、自动解锁失败；用户解锁后的原生复核见下方补验记录。
-- 本轮未修改实时配置，保留每行 10 个、APP 8 行、固定 5 行、运行 2 行、图标 48、间距 0、隐藏名称、靠近鼠标，以及独立红色圆点 RGB(255,66,69) / 4 点和自定义标签配色。40 个固定应用内容/顺序哈希仍为 b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202。
+- Reproduced the cache-induced flicker path: the old version kept one icon object being displayed, then requested 380 other app icons, exceeding NSCache's 256-item threshold; requesting the original app's icon again returned a new, empty object, and the identity regression test failed. After adding weak-reference registration for icons still held by a page, the same test passes.
+- `swift test --scratch-path build/swift`: all 115 XCTest tests pass, no compiler warnings. Five new tests cover cache pressure, reuse of objects and bitmaps after forced eviction (retrieving 100 times in a row still decodes once), reclamation after page release, keeping the original image and retrying when a resolution upgrade fails, app path changes, and actual whole-page rendering.
+- The whole-page rendering test uses the production `PalettePageGrid` and icon views: after one page of 80 synthetic icons has loaded, the cache is force-cleared, then the selection is changed and the page's horizontal offset is moved and returned. Every icon still on screen is sampled to confirm its image hasn't vanished or fallen back to the placeholder, and total decodes stay at 80. The test doesn't read or modify user configuration, and isn't equivalent to measuring a real trackpad/display frame rate.
+- Pages switched to a complete row/column layout, with the outer layer still limited to the current page and its neighbors, at most three pages; per-cell reuse makes hovering update only the old and new selected items. Images being displayed can stay held by their page beyond NSCache's eviction threshold and can be reclaimed once the page is released; the weak registry periodically cleans out released entries. A failed asynchronous read doesn't clear an image that's already ready, and an old request can't overwrite a newer result.
+- Before packaging, a read-only process check confirmed there was no running instance of the project app, then `./scripts/build.sh` succeeded, producing 0.5.6 / build 19, and `codesign --verify --deep --strict --verbose=2` passed. The first CUA launch check reported that the Mac was locked and automatic unlocking failed; see the follow-up record below for the native recheck after the user unlocked it.
+- The live configuration wasn't modified this round; kept 10 per row, APP 8 rows, pinned 5 rows, running 2 rows, icon 48, spacing 0, names hidden, near the pointer, plus the separate red dot RGB(255,66,69) / 4 points and the custom tab colors. The content/order hash of the 40 pinned apps is still b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202.
 
-### 解锁后原生补验（2026-09-11）
+### Native recheck after unlocking (2026-09-11)
 
-- 原生关于页确认当前运行版本为 0.5.6。APP 实际载入 380 项，当前每页 10 列 × 8 行，共 5 页；从图标区域向左拖动，逐页到第 5 页，再向右逐页返回第 1 页，共完成 8 次翻页。各页截图中的图标完整，返回已浏览页面未观察到空白或占位图，过程中面板保持打开、没有误启动应用。
-- 返回首页后用方向键连续跨行改变选中项，图标及选中高亮正常。当前 CUA 接口没有独立鼠标悬停/移动方法，因此本次不声称完成纯悬停扫过测试；相关选中状态变化、位移与强制缓存淘汰由上述生产网格渲染回归测试覆盖。静态截图不能排除单帧闪烁，也不等同于真实 Magic Trackpad / MacBook 触控板的硬件手感检查。
-- 补验 0.5.5 紧凑外框：隐藏名称时，实际 DOCK / APP 的图标、选中框及 4 点运行圆点完整显示；设置前两行预览居中。临时勾选显示名称后，设置预览以及实际 DOCK / APP 的文字、图标与圆点互不重叠，较长名称截断，选中框完整包住内容；预览超宽时提供横向滚动。验证后通过界面恢复隐藏名称。
-- 补验开始时用户已自行将运行行数改为 3、间距改为 3，采用这些最新值，没有恢复旧配置。结束时读回仍为每行 10 个、APP 8 行、固定 5 行、运行 3 行、图标 48、间距 3、隐藏名称、靠近鼠标；快捷键、模块顺序、独立红色圆点及标签配色均保留，40 个固定应用内容/顺序哈希与本轮开始一致。仅临时切换名称显示选项，未通过 shell 改写实时配置。
+- The native About page confirmed the running version is 0.5.6. APP actually loaded 380 items, currently 10 columns × 8 rows per page, 5 pages; dragging left from the icon area page by page to page 5, then right page by page back to page 1, completed 8 page turns. The icons in each page's screenshot were complete, no blanks or placeholders were seen when returning to pages already viewed, and the palette stayed open without launching any app by mistake.
+- After returning to the first page, the arrow keys moved the selection across rows repeatedly, and the icons and selection highlight were normal. The current CUA interface has no separate mouse hover/move method, so a pure hover-sweep test isn't claimed this time; the related selection changes, offsets and forced cache eviction are covered by the production-grid rendering regression test above. Static screenshots can't rule out single-frame flicker, and aren't equivalent to a hardware feel check on a real Magic Trackpad / MacBook trackpad.
+- Rechecked 0.5.5's tight frame: with names hidden, the icons, selection frames and 4-point running dots in the real DOCK / APP were fully shown, and the two-row settings preview was centered. After temporarily turning names on, the text, icons and dots in the settings preview and the real DOCK / APP didn't overlap, longer names were truncated, and the selection frame fully enclosed the content; the preview scrolled horizontally when too wide. After validation, names were hidden again through the UI.
+- When the recheck started, the user had already changed running rows to 3 and spacing to 3 themselves; those latest values were used, and the old configuration wasn't restored. At the end it read back as 10 per row, APP 8 rows, pinned 5 rows, running 3 rows, icon 48, spacing 3, names hidden, near the pointer; shortcuts, module order, the separate red dot and the tab colors were all kept, and the content/order hash of the 40 pinned apps matched the start of this round. Only the name display option was toggled temporarily; the live configuration wasn't rewritten through the shell.
 
-## 0.5.5：收紧图标单元格与选中外框
+## 0.5.5: Tighter icon cells and selection frame
 
-- `swift test --scratch-path build/swift`：110 项 XCTest 全部通过。新增覆盖用户指定的宽 +8、上 4 / 下 10、紧凑名称布局、2～16 点圆点空间、APP / DOCK 在实际屏幕高度下的行数，以及小屏幕完整行边界。原布局测试的旧固定尺寸已按新约定更新，分页、去重、手势与动画测试继续通过。
-- 新增实际 SwiftUI 离屏渲染检查，使用与面板和设置预览共用的 `PaletteTileContent`：隐藏/显示名称、4/16 点圆点四种组合，检查渲染后的像素尺寸、58×58 图标完整保留、上方 4 点、左右 4 点（显示名称时居中），圆点与图标/文字及外框底边不重叠。该检查不操作应用或读写用户配置，不等同于全窗口交互测试。
-- 正常通过 CUA 退出旧版，并确认进程已退出后打包。首次签名因构建目录中的 `com.apple.FinderInfo` 属性失败；仅移除生成的 `build/DockPalette.app` 上这一属性，重新运行 `./scripts/build.sh` 成功。Release 0.5.5 / build 18 及 `codesign --verify --deep --strict --verbose=2` 通过，未改动图标素材与系统 Dock。
-- 最终通过 CUA 打开新版时，Mac 已锁屏且自动解锁失败；实际 DOCK / APP 面板的视觉及交互复核后来在 0.5.6 完成，见上方 2026-09-11 补验记录。
-- 用户在开发期间自行调整了配置，更新前读取的最新值为每行 10 个、图标 48、间距 0、隐藏名称、APP 8 行、固定 5 行、运行 2 行、靠近鼠标，主题默认、运行圆点 RGB(255,66,69) / 4 点。本轮未修改用户配置；40 个固定应用内容/顺序哈希仍为 b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202。
+- `swift test --scratch-path build/swift`: all 110 XCTest tests pass. New coverage: the user-specified width +8, top 4 / bottom 10, the compact name layout, dot space for 2–16 points, APP / DOCK row counts at real screen heights, and whole-row bounds on small screens. The old fixed sizes in the existing layout tests were updated to the new convention; the paging, deduplication, gesture and animation tests still pass.
+- A new real off-screen SwiftUI rendering check uses `PaletteTileContent`, which the palette and the settings preview share: four combinations of names hidden/shown and 4/16-point dots, checking the rendered pixel size, that the 58×58 icon is fully kept, 4 points on top, 4 points left and right (centered when names are shown), and that the dot doesn't overlap the icon/text or the frame's bottom edge. The check doesn't drive the app or read/write user configuration, and isn't equivalent to a full-window interaction test.
+- The old version was quit normally via CUA, and the process was confirmed to have exited before packaging. The first signing attempt failed because of the `com.apple.FinderInfo` attribute in the build folder; after removing only that attribute from the generated `build/DockPalette.app`, rerunning `./scripts/build.sh` succeeded. Release 0.5.5 / build 18 and `codesign --verify --deep --strict --verbose=2` passed; the icon assets and the system Dock weren't changed.
+- When the new version was finally opened via CUA, the Mac was locked and automatic unlocking failed; the visual and interaction recheck of the real DOCK / APP palette was completed later in 0.5.6, see the 2026-09-11 recheck above.
+- The user adjusted the configuration during development; the latest values read before updating were 10 per row, icon 48, spacing 0, names hidden, APP 8 rows, pinned 5 rows, running 2 rows, near the pointer, the default theme and running dot RGB(255,66,69) / 4 points. The user configuration wasn't modified this round; the content/order hash of the 40 pinned apps is still b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202.
 
-## 0.5.4：运行圆点与主题分别配色
+## 0.5.4: Separate colors for running dots and the theme
 
-- `swift test --scratch-path build/swift`：105 项 XCTest 全部通过。新增检查覆盖旧版共享颜色迁移、分别修改与保存、默认圆点多次加载仍独立、两种颜色的渲染解析；保留标签覆盖与恢复默认、圆点大小边界及原生翻页时间线测试。
-- 通过 CUA 正常退出旧版，读取进程列表确认已退出后，执行 `./scripts/build.sh`；Release 0.5.4 / build 17 构建及 `codesign --verify --deep --strict --verbose=2` 通过。通过 CUA 重开最终包，关于页确认版本为 0.5.4，完成了上轮因锁屏未能完成的正常重启复核。
-- 原生关于页：主题颜色、运行圆点颜色、圆点大小在紧凑横排独立显示。先将圆点选择为 Orange，主题和 Logo 仍为青色；再把主题选择为 Blue，设置按钮变蓝，运行预览仍为橙色，Logo 及背板保持青色，圆点大小仍为 4。
-- 面板布局的前两行预览，以及实际 DOCK 的固定/运行区域、APP 页面均显示橙色运行标记；页码使用蓝色主题，面板 Logo 保持青色。DOCK 紫色、APP 黄色的自定义标签配色保留，应用图标本身未着色。
-- CUA 正常退出并重开后，两种颜色分别保留为主题 RGB(4,51,255)、圆点 RGB(255,147,0)。随后通过界面恢复本轮测试前的默认主题与 4 点大小，两个色块均为动态青色、恢复按钮禁用；没有通过 shell 改写实时配置。
-- 补验上轮 APP 原生鼠标拖动：当前 380 项 / 7 页，向左拖动到第 2 页，向右拖回第 1 页；面板保持打开且没有误启动应用。静态截屏与最终页码确认交互成功，中间帧连续性由原生时间线测试覆盖；未声称测试真实 Magic Trackpad / MacBook 触控板硬件手感。
-- 40 个固定应用内容/顺序哈希仍为 b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202；布局 8 个/行、APP 8 行、固定 6 行、运行 3 行、图标 58、间距 5、隐藏名称以及快捷键、显示位置、模块顺序和标签配色均保留。新增 `runningDotColor: null` 明确记录独立默认圆点，防止下次启动被当作旧版共享配色再次迁移。
+- `swift test --scratch-path build/swift`: all 105 XCTest tests pass. New checks cover migrating the old shared color, changing and saving each color separately, the default dot staying independent across repeated loads, and rendering resolution of both colors; the tab override and reset-to-default, dot size bounds and native page-turn timeline tests are kept.
+- The old version was quit normally via CUA, the process list confirmed it had exited, and then `./scripts/build.sh` ran; the Release 0.5.4 / build 17 build and `codesign --verify --deep --strict --verbose=2` passed. The final package was reopened via CUA and the About page confirmed version 0.5.4, completing the normal-restart recheck that couldn't be done last round because of the lock screen.
+- Native About page: theme color, running dot color and dot size are shown independently in a compact row. First the dot was set to Orange while the theme and the logo stayed cyan; then the theme was set to Blue, the settings button turned blue, the running preview stayed orange, the logo and its backplate stayed cyan, and the dot size stayed 4.
+- The two-row Layout preview, and the real DOCK pinned/running areas and APP pages, all showed orange running markers; page indicators used the blue theme, and the palette logo stayed cyan. The custom DOCK purple and APP yellow tab colors were kept, and the app icons themselves weren't tinted.
+- After quitting and reopening normally via CUA, the two colors were kept separately as theme RGB(4,51,255) and dot RGB(255,147,0). Then the UI was used to restore the default theme and 4-point size from before this round's testing; both swatches were dynamic cyan and the reset buttons were disabled; the live configuration wasn't rewritten through the shell.
+- Rechecked last round's native APP mouse drag: currently 380 items / 7 pages, dragged left to page 2 and right back to page 1; the palette stayed open and no app was launched by mistake. Static screenshots and the final page number confirmed the interaction succeeded, and intermediate-frame continuity is covered by the native timeline test; the hardware feel of a real Magic Trackpad / MacBook trackpad isn't claimed as tested.
+- The content/order hash of the 40 pinned apps is still b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202; the layout of 8 per row, APP 8 rows, pinned 6 rows, running 3 rows, icon 58, spacing 5 and names hidden, as well as the shortcuts, display position, module order and tab colors, were all kept. The new `runningDotColor: null` explicitly records the separate default dot, so it isn't treated as an old shared color and migrated again at the next launch.
 
-## 0.5.3：连续翻页动画
+## 0.5.3: Continuous page-turn animation
 
-- 最终 0.5.3 / build 16 Release 构建与签名验证成功。最终重启时 Mac 已锁屏，无法继续 CUA。尝试 shell 终止旧实例被自动审批拒绝（可能丢失未保存状态、要求通过 CUA 退出）；构建已在退出未完成时执行，尚未验证运行实例状态，需解锁后正常退出并重开最终包。
+- The final 0.5.3 / build 16 Release build and signature verification succeeded. At the final restart the Mac was locked, so CUA couldn't continue. An attempt to terminate the old instance from the shell was rejected by automatic approval (it might lose unsaved state, and quitting through CUA was required); the build ran before quitting had completed, so the state of the running instance hasn't been verified—after unlocking, quit it normally and reopen the final package.
 
-- `swift test --scratch-path build/swift`：102 项 XCTest 通过。新增 9 项运动测试覆盖跟手位移、松手位置/速度连续性、短慢拖回弹与同距离快速甩动翻页、反向/取消、首尾渐进阻力与单次最多一页、动画中重新拖动（含越界回弹）、重定向、内容重置取消旧动画、区域独立、最多三页渲染，以及释放速度和惯性过滤。
-- 新增原生 SwiftUI 渲染时间线测试：在独立、不可见的 NSHostingView 测试窗口中运行真实 `PaletteMotionTimeline`，检查渲染值经过多个中间位置、单调接近终点，仅提交一次并在结束后停止更新。测试不读取或写入用户配置、不操作用户应用。本项不等同于物理显示器帧率测量。
-- 显示位置使用连续的页坐标，手势松开时只设动画目标，结束后才更新交互页码；键盘和页码按钮可重定向正在进行的动画。临界阻尼模型承接最近约 80 ms 的释放速度，暂停再松手不沿用陈旧速度。首尾越界采用有上限的渐进阻力，重抓动画保持当前可见位置；单次手势最多移向相邻页。
-- 动画帧由 SwiftUI 动画时间线提供，静止时暂停。完成检查只有在到位时才写父视图状态，避免每帧重建整个分页容器；页面网格保持 Equatable 复用和图标缓存，最多显示三页。动画期间抑制误打开，到位后仅保留很短的保护间隔。系统“减少动态效果”开启时省略松手过渡。
-- Release 原生窗口检查确认 DOCK 固定/运行两区和图标正常显示，红色主题与 6 点圆点保持。尝试原生鼠标拖动时自动化报告用户正在切换界面，未取得可用的最终拖动结果，随后停止鼠标操作。完整运动路径及渲染中间帧由上述自动化测试覆盖；Magic Trackpad / MacBook 触控板的真实硬件手感、自然滚动方向和最终鼠标拖动仍需用户试用反馈，不声称复刻 Launchpad 私有动画参数。
-- 本轮没有通过测试改写实时配置。结束时读回用户最新值为 8 个/行、APP 8 行、固定 6 行、运行 3 行、图标 58、间距 5、隐藏名字，主题已由用户恢复默认 4 点；40 个固定应用内容和顺序哈希仍为 b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202。
-- 动画设计参考 [Apple: Animate with springs](https://developer.apple.com/videos/play/wwdc2023/10158/) 关于位置/速度连续与自然停靠的说明。未使用系统 Dock 私有写入或改变原生 Dock。
+- `swift test --scratch-path build/swift`: 102 XCTest tests pass. Nine new motion tests cover hand-following offset, position/velocity continuity on release, short slow drags springing back versus fast flicks of the same distance turning the page, reverse/cancel, progressive resistance at the first/last page and at most one page per gesture, dragging again mid-animation (including springing back from out of bounds), redirection, content resets cancelling old animations, independent areas, rendering at most three pages, plus release velocity and momentum filtering.
+- A new native SwiftUI rendering timeline test runs the real `PaletteMotionTimeline` in a separate, invisible NSHostingView test window, checking that the rendered values pass through several intermediate positions, approach the end monotonically, commit only once and stop updating when done. The test doesn't read or write user configuration or drive user apps. It isn't equivalent to measuring a physical display's frame rate.
+- The display position uses continuous page coordinates: releasing a gesture only sets the animation target, and the interaction page number updates after the animation ends; the keyboard and page buttons can redirect an animation in progress. A critically damped model carries over the release velocity from roughly the last 80 ms, and pausing before release doesn't reuse stale velocity. Overscroll at the first/last page uses capped progressive resistance, re-grabbing an animation keeps the current visible position, and a single gesture moves at most to the adjacent page.
+- Animation frames come from the SwiftUI animation timeline and pause when idle. The completion check writes parent view state only on arrival, so the whole paging container isn't rebuilt every frame; page grids keep Equatable reuse and the icon cache, showing at most three pages. Accidental opens are suppressed during the animation, with only a very short guard interval after arrival. When the system's Reduce Motion is on, the release transition is skipped.
+- A Release native window check confirmed that the DOCK pinned/running areas and icons displayed normally, with the red theme and 6-point dots kept. When a native mouse drag was tried, the automation reported that the user was switching screens, no usable final drag result was obtained, and mouse actions stopped. The full motion path and the rendered intermediate frames are covered by the automated tests above; the real hardware feel of Magic Trackpad / MacBook trackpads, the natural scrolling direction and a final mouse drag still need the user's feedback, and there is no claim to replicate Launchpad's private animation parameters.
+- This round didn't rewrite the live configuration through tests. At the end, the user's latest values read back as 8 per row, APP 8 rows, pinned 6 rows, running 3 rows, icon 58, spacing 5, names hidden, and the user had already restored the theme to the default 4 points; the content and order hash of the 40 pinned apps is still b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202.
+- The animation design follows [Apple: Animate with springs](https://developer.apple.com/videos/play/wwdc2023/10158/) on position/velocity continuity and natural settling. No private writes to the system Dock were used, and the native Dock wasn't changed.
 
-## 0.5.2：紧凑布局与统一主题
+## 0.5.2: Compact layout and unified theme
 
-- `swift test --scratch-path build/swift`：92 项 XCTest 全部通过；Release 打包及 `codesign --verify --deep --strict` 通过。新增测试覆盖旧配置无主题时完整保留、主题持久化/恢复默认、缺少字段与越界大小处理，以及默认标签跟随主题、自定义标签覆盖不受影响。
-- 原生设置页检查：共用图标外观一排包含每行图标数、图标大小、间距、显示名字；其后横排 APP、Dock 上方固定、下方运行三项行数，各自下面显示每页容量。当前配置 8 个/行、58 px、间距 5、隐藏名字，三项行数 8 / 5 / 3，对应容量 64 / 40 / 24；文字与 30 点高数字框、步进按钮完整显示，前两行预览保持居中。
-- “关于”页主题区域位于 DockPalette 0.5.2 版本信息上方。实测加号把默认 4 点改为 5 点；打开大小菜单，滚动到列表底部并选择 16 点，上限加号禁用、预览圆点增大。通过小色块打开同屏系统颜色面板，选择 Orange，色块、预览圆点、设置标志、预览按钮和恢复按钮立即变为橙色。
-- 切到布局页，运行标记同步显示为橙色 16 点；实际 DOCK 固定及运行区域显示一致，未运行图标不显示圆点。切到 APP，运行标记、页码圆点和选中高亮使用橙色，自定义 DOCK 紫色和 APP 黄色保留。分页圆点只同步颜色，大小保持原有导航尺寸。
-- 退出后重新启动，在“关于”确认橙色与 16 点仍保留。此时自动化检测到用户正在操作，停止其他交互测试，仅通过主题的恢复默认按钮清理本轮临时值，确认动态默认色、4 点和恢复按钮禁用。
-- 用户原有布局、快捷键、显示位置、模块顺序和所有标签配色保留；40 个固定应用内容/顺序哈希仍为 b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202。主题独立存储，最终为默认 dotSize 4、无 accent 覆盖。
+- `swift test --scratch-path build/swift`: all 92 XCTest tests pass; Release packaging and `codesign --verify --deep --strict` pass. New tests cover old configurations without a theme being kept intact, theme persistence/reset to default, handling of missing fields and out-of-range sizes, and default tabs following the theme while custom tab overrides are unaffected.
+- Native Settings page check: the shared icon appearance row contains icons per row, icon size, spacing and show names; after it comes a row with the three row counts—APP, Dock pinned on top and running below—each with its per-page capacity underneath. The current configuration is 8 per row, 58 px, spacing 5, names hidden, row counts 8 / 5 / 3 with capacities 64 / 40 / 24; the text, the 30-point number fields and the stepper buttons display fully, and the two-row preview stays centered.
+- The theme area on the About page sits above the DockPalette 0.5.2 version info. In testing, the plus button changed the default 4 points to 5; opening the size menu, scrolling to the bottom of the list and choosing 16 points disabled the upper-limit plus button and enlarged the preview dot. A small swatch opened the system color panel on the same screen; choosing Orange immediately turned the swatch, the preview dot, the settings logo, the preview button and the reset button orange.
+- On the Layout page, the running markers also showed orange at 16 points; the real DOCK pinned and running areas matched, and icons that weren't running showed no dot. On APP, the running markers, page dots and selection highlight used orange, and the custom DOCK purple and APP yellow were kept. Page dots only follow the color; their size stays at the original navigation size.
+- After quitting and relaunching, About confirmed that orange and 16 points were kept. At that point the automation detected the user operating the computer, so other interactive tests stopped; only the theme's reset button was used to clear this round's temporary values, confirming the dynamic default color, 4 points and a disabled reset button.
+- The user's existing layout, shortcuts, display position, module order and all tab colors were kept; the content/order hash of the 40 pinned apps is still b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202. The theme is stored separately, ending at the default dotSize 4 with no accent override.
 
-## 0.5.1：固定优先去重与独立行数
+## 0.5.1: Pinned-first deduplication and separate row counts
 
-- `swift test --scratch-path build/swift`：88 项 XCTest 通过；Release 构建与本地签名校验通过，无编译警告。新增/更新测试覆盖按 bundle identifier 或标准化路径去重（含移动路径、缺失 ID、不同应用同名）、固定列表增删后运行索引更新、搜索只命中运行别名时重复项仍被排除、上下配置行数的分页容量、旧配置默认 4 / 2 与独立保存/边界限制、极端不对称行数及小屏整行边界、APP 高度独立与切换窗口定位。
-- “面板布局”新增上方固定行数、下方运行行数，各 1～20 行，与原 APP 每页行数独立；沿用滚动数字菜单和加减按钮，并显示两区每页容量。实际界面检查文本、数字及按钮完整，当前 8 列时默认容量 32 / 16。
-- 原生 UI 将上方 4 → 2 行、下方 2 → 1 行：设置立即显示固定 16 / 运行 8；再次预览实际为上方两行、下方一行，面板高度缩小。固定 40 项共 3 页，去重后的运行 17 项共 3 页。下方鼠标拖动到第 2 页，上方仍为第 1 页。
-- 本机原运行列表 33 项，去掉固定列表中的 16 项后下方剩 17 项；访达、Safari、Google Chrome 等固定应用未在下方重复显示。搜索 Safari 时固定区有 4 个名称或 bundle ID 匹配结果，运行区为 0；搜索 Terminal 时固定区为 0，下方有 1 个终端结果。去重使用完整固定列表，不受固定区当前页或搜索结果影响。
-- 切到 APP 后保持完整应用列表 380 项，窗口按当前屏幕适配为每页 40 项、10 页；APP 保存的行数仍为 7。切回 DOCK 恢复上方 2 / 下方 1、空搜索与两区首页。测试后恢复新增行数默认 4 / 2，界面及配置读取均确认已保存；旧 APP 7 行、8 列、图标 66、间距 5、隐藏名字、原快捷键和位置保持。
-- DOCK 紫色、APP 黄色以及保留的旧 RUN 颜色全部保持。moduleOrder 经正常设置保存变为 dock / apps；40 个固定应用内容与顺序哈希仍为 b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202。未修改系统 Dock，未删除固定应用或启动/退出用户的其他应用。
+- `swift test --scratch-path build/swift`: 88 XCTest tests pass; the Release build and local signature verification pass, no compiler warnings. New and updated tests cover deduplication by bundle identifier or standardized path (including moved paths, missing IDs and different apps with the same name), updating the running index after pinned apps are added or removed, duplicates still excluded when search only matches a running alias, per-page capacity for the configured top/bottom row counts, old configuration defaults of 4 / 2 with separate saving and bounds, extremely asymmetric row counts and whole-row bounds on small screens, and APP height independence and window positioning when switching.
+- "Layout" gained pinned rows on top and running rows below, 1–20 rows each, independent of the existing APP rows per page; they reuse the scrolling number menu and plus/minus buttons and show each area's per-page capacity. A real UI check found the text, numbers and buttons complete; at the current 8 columns, the default capacity is 32 / 16.
+- In the native UI, top 4 → 2 rows and bottom 2 → 1 row: Settings immediately showed pinned 16 / running 8; previewing again actually showed two rows on top and one below, with a shorter palette. The 40 pinned items took 3 pages, and the 17 deduplicated running items 3 pages. Dragging the bottom area to page 2 with the mouse left the top on page 1.
+- The local running list originally had 33 items; after removing the 16 in the pinned list, 17 remained at the bottom, and pinned apps such as Finder, Safari and Google Chrome weren't repeated at the bottom. Searching Safari gave 4 name or bundle ID matches in the pinned area and 0 in the running area; searching Terminal gave 0 in the pinned area and 1 Terminal result at the bottom. Deduplication uses the full pinned list and isn't affected by the pinned area's current page or search results.
+- After switching to APP, the full 380-item app list was kept, and the window fit the current screen at 40 items per page, 10 pages; APP's saved row count stayed 7. Switching back to DOCK restored top 2 / bottom 1, an empty search and both areas on their first pages. After testing, the new row counts were restored to the defaults of 4 / 2, and both the UI and a read of the configuration confirmed they were saved; the old APP 7 rows, 8 columns, icon 66, spacing 5, names hidden, original shortcuts and position were kept.
+- DOCK purple, APP yellow and the preserved old RUN colors were all kept. moduleOrder became dock / apps through a normal settings save; the content and order hash of the 40 pinned apps is still b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202. The system Dock wasn't modified, no pinned apps were deleted, and none of the user's other apps were launched or quit.
 
-## 0.5.0：DOCK 固定与运行中上下分区
+## 0.5.0: DOCK pinned and running areas, top and bottom
 
-- `swift test --scratch-path build/swift`：83 项 XCTest 通过；Release 构建和本地签名校验通过，无编译警告。新增 3 项核心测试及 5 项实际 PaletteInteraction 测试：覆盖短屏/负坐标屏幕/极端图标设置的整行边界、正常 60% / 40% 比例、键盘跨区、两区页码独立、退出后运行页码归位、固定选择不被运行更新清除、联合搜索/运行区单独命中/打开路由、重复图标只高亮所在区域、APP 完整网格及切回重置。交互测试使用内存合成列表，不读写用户配置。
-- 旧独立 RUN 标签合并到 DOCK：normalizedOrder 将 running 映射成 dock 并去重，保留首次出现的位置及未来模块 ID；旧定向入口也映射到 DOCK。颜色字典不删除任何值，DOCK 和 APP 继续使用其原颜色。迁移测试验证应用、手势、布局及颜色保留。
-- 最终构建原生 UI：当前 8 列、7 行、大小 66、间距 5、隐藏名字配置下，DOCK 固定区域 4 行，每页 32 项、共 2 页；下方运行区域 2 行，每页 16 项、33 个应用、共 3 页。两个区域标题、数量及各自翻页按钮完整显示，细分隔线位于内容区域约 60% 处；右侧只显示 DOCK 和 APP。
-- 从固定图标区按住向左拖动，固定页从第 1 页变为第 2 页，显示最后 8 项；运行区域仍保持第 1 页。之后 CUA 连续报告用户正在改变界面，停止自动点击以避免干扰。下方拖动、联合搜索、键盘跨区及退出后刷新在本轮由自动化交互状态测试覆盖，未继续完成原生鼠标操作复核。物理触控板手感仍沿用 0.3.4 的验证限制。
-- 本轮未修改用户实时配置文件：仍为 7 行、8 列、图标 66、间距 5、隐藏名字、鼠标屏幕/上方居中、Control + Option 与额外鼠标按钮 4。DOCK 紫色、APP 黄色、旧 RUN 绿色及文字色全部保留；旧 moduleOrder 在加载时合并，下一次正常保存时持久化。40 个固定应用内容与顺序哈希保持 b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202。
+- `swift test --scratch-path build/swift`: 83 XCTest tests pass; the Release build and local signature verification pass, no compiler warnings. Three new core tests and five real PaletteInteraction tests cover whole-row bounds on short screens, negative-coordinate screens and extreme icon settings; the normal 60% / 40% ratio; keyboard movement between areas; independent page numbers per area; the running page resetting after exit; the pinned selection not being cleared by running updates; unified search, matches only in the running area and open routing; a duplicate icon being highlighted only in its own area; and the full APP grid and reset on switching back. The interaction tests use in-memory synthetic lists and don't read or write user configuration.
+- The old separate RUN tab merged into DOCK: normalizedOrder maps running to dock and deduplicates, keeping the position of the first occurrence and future module IDs; the old targeted entry also maps to DOCK. No values are deleted from the color dictionary, and DOCK and APP keep their original colors. Migration tests verify that apps, gestures, layout and colors are kept.
+- Final build, native UI: with the current configuration of 8 columns, 7 rows, size 66, spacing 5 and names hidden, the DOCK pinned area has 4 rows, 32 items per page, 2 pages; the running area below has 2 rows, 16 per page, 33 apps, 3 pages. Both areas' titles, counts and page buttons display fully, the thin divider sits at about 60% of the content area, and only DOCK and APP show on the right.
+- Holding and dragging left from the pinned icon area moved the pinned area from page 1 to page 2, showing the last 8 items, while the running area stayed on page 1. CUA then repeatedly reported that the user was changing the screen, so automatic clicking stopped to avoid interfering. Dragging the bottom area, unified search, keyboard movement between areas and refreshing after exit are covered this round by automated interaction-state tests; the native mouse recheck wasn't continued. Physical trackpad feel remains under the 0.3.4 validation limits.
+- This round didn't modify the user's live configuration file: still 7 rows, 8 columns, icon 66, spacing 5, names hidden, pointer screen/top center, Control + Option and extra mouse button 4. DOCK purple, APP yellow, the old RUN green and the text colors were all kept; the old moduleOrder is merged on load and persisted at the next normal save. The content and order hash of the 40 pinned apps stays b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202.
 
-## 0.4.0：紧凑配色与运行中应用
+## 0.4.0: Compact colors and running apps
 
-- `swift test --scratch-path build/swift`：75 项 XCTest 通过；最终 Release 构建及本地签名校验通过。新增 4 项测试覆盖未固定应用、关闭移除、新开追加、去重与稳定顺序、使用当前名称和路径、搜索结果更新、旧配置升级保留顺序与颜色、RUN 排序/配色保存，以及三个标签在短面板中的高度约束。
-- 标签颜色改成每个标签一条横排：选中与未选中各自的底色/文字色、24 × 44 点预览及小号恢复按钮；色块为 28 × 18 点。原生 UI 首轮发现 NSColorWell 默认最小尺寸溢出，已通过 mini 控件尺寸、低压缩阻力和明确尺寸修正；最终截图确认文字完整、色块间距正常。
-- 最终构建实测点击 RUN 小色块打开同屏系统颜色面板，选 Orange 后设置与实际标签均更新；DOCK 紫色和 APP 黄色未改变。将 RUN 连续上移至第一位后，预览直接打开 RUN，三个侧边标签完整显示，颜色按模块跟随。恢复 RUN 默认颜色后按钮禁用，恢复 DOCK → APP → RUN 顺序。
-- 运行列表本机初始为 33 项，包含未固定的运行应用，如终端、Xcode、文本编辑等；所有结果有运行标记。⌘3 切换至 RUN，搜索 calculator 初始为空；通过 CUA 确认计算器未运行后启动，原先打开的 RUN 搜索无需重新呼出即出现“计算器”，计数从 33 到 34。退出本次启动的计算器后，原搜索结果自动清空；CUA 应用清单确认其恢复未运行状态。重新呼出默认 DOCK、搜索为空，进入 RUN 仍可搜索。
-- RUN 列表每次呼出面板、进入 RUN 都从 NSWorkspace 重新读取，也响应已有的应用启动/退出通知；仅快照改变时发布并重建对应搜索索引，复用应用网格的搜索与分页。RUN 不写入用户常用应用列表，不修改系统 Dock。
-- 本轮结束读取配置确认保留用户当前 7 行、7 列、大小 48、间距 5、隐藏名字、原手势/鼠标按钮 4/位置，以及 DOCK 的紫色底色和 APP 的黄色底色及各自文字/未选中颜色。仅 moduleOrder 正常补入 running；RUN 没有残留测试颜色。40 个 Dock 应用的内容与顺序哈希保持 b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202。
+- `swift test --scratch-path build/swift`: 75 XCTest tests pass; the final Release build and local signature verification pass. Four new tests cover unpinned apps, removal on quit, appending on launch, deduplication and stable order, using current names and paths, search result updates, old configuration upgrades keeping order and colors, saving RUN order/colors, and the height constraints for three tabs in a short palette.
+- Tab colors became one row per tab: the selected and unselected background/text colors, a 24 × 44-point preview and a small reset button; swatches are 28 × 18 points. The first native UI pass found NSColorWell's default minimum size overflowing, which was fixed with the mini control size, low compression resistance and explicit sizes; final screenshots confirmed complete text and normal swatch spacing.
+- In the final build, clicking a small RUN swatch opened the system color panel on the same screen, and choosing Orange updated both Settings and the real tab; DOCK purple and APP yellow didn't change. After moving RUN up to the first position, the preview opened RUN directly, the three sidebar tabs displayed fully, and colors followed their modules. Restoring RUN's default colors disabled the button, and the DOCK → APP → RUN order was restored.
+- The local running list started at 33 items, including unpinned running apps such as Terminal, Xcode and TextEdit; every result had a running marker. ⌘3 switched to RUN, and searching calculator was initially empty; after CUA confirmed Calculator wasn't running and it was launched, the open RUN search showed "Calculator" (计算器) without summoning again, and the count went from 33 to 34. After quitting the Calculator launched for this test, the search result cleared automatically, and CUA's app list confirmed it was back to not running. Summoning again defaulted to DOCK with an empty search, and RUN could still be searched.
+- The RUN list is reread from NSWorkspace each time the palette is summoned and RUN is entered, and it also responds to the existing app launch/quit notifications; it publishes and rebuilds the matching search index only when the snapshot changes, reusing the app grid's search and paging. RUN isn't written into the user's favorite apps list and doesn't modify the system Dock.
+- Reading the configuration at the end of this round confirmed the user's current 7 rows, 7 columns, size 48, spacing 5, names hidden, original gesture/mouse button 4/position, plus DOCK's purple background and APP's yellow background with their text/unselected colors. Only moduleOrder normally gained running; RUN had no leftover test colors. The content and order hash of the 40 Dock apps stays b002f551527ca42d0fc1ebdcc60b596042ea1a74dbba132055a856b90cd65202.
 
-## 0.3.4：触控板双指翻页
+## 0.3.4: Two-finger trackpad paging
 
-- 根因：原实现只有 SwiftUI DragGesture（按住拖动），没有响应双指移动对应的 NSEvent.scrollWheel。依据 [Apple 触控板事件说明](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/EventOverview/HandlingTouchEvents/HandlingTouchEvents.html)，双指移动使用滚动事件及 phase / momentumPhase；补上图标区域的本地事件监听，不需要额外权限。
-- `swift test --scratch-path build/swift`：71 项 XCTest 通过；最终 Release 构建及本地签名校验通过，无新增编译警告。新增 6 项测试覆盖接触阶段累积、抬手只翻一页、忽略惯性、下一次接触立即可用、短滑/取消/反向回拖回弹、纵向手势锁定、切换上下文后忽略旧手势尾部，以及无阶段横向滚轮的合并与取消。
-- 页面位移仍保存在图标页视图内，复用当前页及相邻页。监听只接受当前面板图标区域；鼠标按住拖动时停用滚动翻页。切换标签、搜索、结果列表或页码时取消旧滚动，避免晚到的事件或计时器改变新的页面。横向滚动开始后取消松键打开，结束时短暂抑制误选。
-- 自动化滚动验证的限制：临时诊断确认事件到达了正确窗口和图标区域，但自动化工具送入的两条滚动事件 scrollingDeltaX/Y 均为 0，随后为 ended；因此不能据此验证真实双指位移、自然滚动方向或硬件手感。临时诊断代码和文件已删除，最终构建不记录输入。Magic Trackpad 和 MacBook 内置触控板仍需物理设备试用确认。
-- 最终构建原生 UI 回归：DOCK 鼠标拖动从第 1 页进入第 2 页，末页显示 5 项；APP 切换后为 380 项、11 页，鼠标拖动到第 2 页并回翻；搜索 calculator 正确缩为一个“计算器”结果，清空后恢复 APP 首页。未误打开应用，面板提示完整显示。
-- 保留用户 5 行、7 列、大小 48、间距 5、隐藏名字、DOCK → APP、原快捷键和位置，以及本轮开始时用户已设置的 DOCK 选中底色 RGB(1, 210, 224)。40 个 Dock 应用的内容和顺序保持原哈希。
+- Root cause: the original implementation had only a SwiftUI DragGesture (press and drag) and didn't respond to NSEvent.scrollWheel, which is what two-finger movement produces. According to [Apple's documentation on handling trackpad events](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/EventOverview/HandlingTouchEvents/HandlingTouchEvents.html), two-finger movement uses scroll events with phase / momentumPhase; a local event monitor was added for the icon area, which needs no extra permission.
+- `swift test --scratch-path build/swift`: 71 XCTest tests pass; the final Release build and local signature verification pass, with no new compiler warnings. Six new tests cover accumulation during a contact, turning only one page on lift, ignoring momentum, the next contact being available immediately, short swipes/cancels/reverse drags springing back, vertical gesture locking, ignoring the tail of old gestures after the context changes, and merging and cancelling phase-less horizontal wheel scrolling.
+- Page offset is still kept inside the icon page view, reusing the current and adjacent pages. The monitor only accepts the current palette's icon area, and scroll paging is disabled while the mouse is held and dragging. Switching tabs, search, result lists or page numbers cancels the old scroll, so late events or timers can't change the new page. Once horizontal scrolling starts, release-to-open is cancelled, and accidental selection is briefly suppressed at the end.
+- Limits of automated scroll validation: temporary diagnostics confirmed that events reached the correct window and icon area, but both scroll events sent by the automation tool had scrollingDeltaX/Y of 0, followed by ended; so this can't validate real two-finger displacement, the natural scrolling direction or the hardware feel. The temporary diagnostic code and files were deleted, and the final build doesn't record input. Magic Trackpad and MacBook built-in trackpads still need to be confirmed on physical devices.
+- Final build, native UI regression: dragging DOCK with the mouse went from page 1 to page 2, with 5 items on the last page; after switching to APP, 380 items over 11 pages, dragged to page 2 with the mouse and back; searching calculator correctly narrowed to a single "Calculator" result, and clearing restored the APP first page. No app was opened by mistake, and the palette hints displayed fully.
+- Kept the user's 5 rows, 7 columns, size 48, spacing 5, names hidden, DOCK → APP, original shortcuts and position, and the DOCK selected background RGB(1, 210, 224) that the user had set at the start of this round. The content and order of the 40 Dock apps keep the original hash.
 
-## 0.3.3：功能标签配色
+## 0.3.3: Feature tab colors
 
-- `swift test --scratch-path build/swift`：65 项 XCTest 通过；最终 Release 构建和本地签名校验通过。
-- 配色按模块稳定 ID 保存，旧配置没有 `tabAppearances` 时沿用系统动态默认色。新增测试覆盖旧配置整体保留、四种颜色持久化、调序后的模块归属、部分覆盖，以及重置一个标签时保留其他标签和未来模块的颜色。
-- 原生设置页确认 DOCK / APP 各提供选中、未选中的底色与文字色，色块和右侧实际标签预览完整显示，说明和应用来源区域可滚动查看。恢复默认按钮只在该模块有自定义颜色时启用。
-- 系统颜色面板通过原生 NSColorWell 打开，定位在设置窗口同一屏幕、当前色块旁并获得键盘焦点；解决系统共享颜色窗口记住另一块屏幕位置的问题。十六进制输入实测 DOCK 选中底色 DD1E49、选中文字 FFFF00，APP 未选中底色 26436A、未选中文字 FFDD88，设置预览和实际面板一致。
-- 实际面板中 DOCK 显示红底黄字、未选中的 APP 显示蓝底浅黄字；点击 APP 后切换到其默认选中色，DOCK 恢复其未选中的默认颜色。搜索、图标网格和标签切换正常。
-- 完全退出后重新打开，以上四项颜色及两个模块的独立设置均保留。单独恢复 DOCK 默认颜色时，APP 自定义值仍保留；随后恢复 APP，确认两个按钮禁用、默认预览恢复。
-- 测试结束恢复默认配色，保留原有 5 行、7 列、大小 48、间距 5、隐藏名字、DOCK → APP 顺序、鼠标屏幕/靠近鼠标、Control + Option 手势及鼠标按钮 4。40 个 Dock 应用内容与顺序哈希保持一致。
+- `swift test --scratch-path build/swift`: 65 XCTest tests pass; the final Release build and local signature verification pass.
+- Colors are saved by stable module ID, and old configurations without `tabAppearances` keep the system dynamic default colors. New tests cover keeping old configurations intact, persisting the four colors, module ownership after reordering, partial overrides, and resetting one tab while keeping other tabs' and future modules' colors.
+- The native Settings page confirmed that DOCK / APP each provide selected and unselected background and text colors, with the swatches and the real tab preview on the right displayed fully, and the description and app source areas scrollable. The reset button is enabled only when that module has custom colors.
+- The system color panel opens through a native NSColorWell, positioned on the same screen as the Settings window next to the current swatch, and gets keyboard focus; this fixes the system's shared color window remembering a position on another screen. Hex input was tested with DOCK selected background DD1E49 and selected text FFFF00, and APP unselected background 26436A and unselected text FFDD88; the settings preview and the real palette matched.
+- In the real palette, DOCK showed yellow text on red and the unselected APP showed light yellow text on blue; clicking APP switched it to its default selected colors, and DOCK returned to its default unselected colors. Search, the icon grid and tab switching worked.
+- After fully quitting and reopening, all four colors and both modules' separate settings were kept. Resetting only DOCK's colors kept APP's custom values; resetting APP afterward confirmed both buttons disabled and the default preview restored.
+- At the end of testing the default colors were restored, keeping the existing 5 rows, 7 columns, size 48, spacing 5, names hidden, DOCK → APP order, pointer screen/near the pointer, Control + Option gesture and mouse button 4. The content and order hash of the 40 Dock apps matched.
 
-## 0.3.2：窗口拖动与翻页优化
+## 0.3.2: Window dragging and paging optimization
 
-- `swift test --scratch-path build/swift`：63 项 XCTest 通过；最终 Release 构建和本地签名校验通过。新增测试覆盖搜索索引与旧搜索结果一致、列表更新后不保留旧名称/路径/已移除项目，以及拖动区域排除搜索框、设置、图标、页码、标签和负坐标移动。
-- 窗口移动由 AppKit 鼠标事件更新窗口原点，不在移动过程中重排图标。原生 UI 实测底栏拖动保持原页码；左上标志向右 100、向下 80 点后，Quartz 窗口原点从 (1409, 30) 到 (1509, 110)，窗口大小 562 × 550 不变。图标区翻页时窗口原点保持 (1509, 110)。
-- 最终构建中 APP 读取 380 项、每页 35 项，共 11 页；从图标开始连续向左翻到第 5 页，再连续向右返回第 2 页，图标显示正常且面板保持打开。DOCK 的 40 项第 2 页显示剩余 5 项，下一页禁用，向右拖动正常回到首页。
-- 拖动/翻页后搜索 calculator，搜索重置为第 1 页并找到“计算器”；在搜索框内横向拖动选中完整文字，没有移动窗口。Return 成功打开计算器，窗口和进程均确认；测试后退出计算器恢复未运行状态。再次打开面板恢复默认 DOCK、空搜索与第 1 页。
-- 性能修改：同一图标内连续悬停不再重复发布选中状态；分页位移状态局部化，页面内容用 Equatable 复用；搜索结果只在输入、模块或列表变化时计算。图标文件读取与位图绘制在独立 OperationQueue 中完成，当前页及相邻页预加载，单个图标就绪只更新对应图像视图。缓存使用 256 项 / 48 MB 的 NSCache 回收阈值。
-- 搜索微基准使用优化编译、380 个合成中英文应用、5 类查询循环 100 次：原搜索 1345.9 ms，预建索引后 194.8 ms，结果计数校验一致，约 6.9 倍。此数据仅衡量搜索计算，不代表整体帧率或拖动提速倍数。已验证连续翻页交互；未测量硬件呈现帧率，实际手感仍以用户试用为准。
-- 本轮未修改用户布局、绑定或位置配置：5 行、7 列、大小 48、间距 5、隐藏名字、DOCK → APP、鼠标屏幕/靠近鼠标、Control + Option 与鼠标按钮 4 保留；40 项 Dock 内容与顺序哈希保持一致。
+- `swift test --scratch-path build/swift`: 63 XCTest tests pass; the final Release build and local signature verification pass. New tests cover the search index matching the old search results, not keeping old names/paths/removed items after list updates, and drag areas excluding the search field, settings, icons, page indicator, tabs and negative-coordinate movement.
+- Window movement updates the window origin from AppKit mouse events, without relaying out icons during the move. In native UI testing, dragging the bottom bar kept the page number; moving the top-left logo 100 points right and 80 points down moved the Quartz window origin from (1409, 30) to (1509, 110), with the window size of 562 × 550 unchanged. While paging in the icon area, the window origin stayed at (1509, 110).
+- In the final build, APP read 380 items, 35 per page, 11 pages; starting from an icon, it paged left continuously to page 5, then right back to page 2, with icons displaying normally and the palette staying open. Page 2 of DOCK's 40 items showed the remaining 5, with the next-page button disabled, and dragging right returned to the first page normally.
+- After dragging and paging, searching calculator reset to page 1 and found "Calculator"; dragging horizontally inside the search field selected the full text without moving the window. Return opened Calculator, confirmed through its window and process; after testing, Calculator was quit to restore its not-running state. Opening the palette again restored the default DOCK, an empty search and page 1.
+- Performance changes: continuous hovering within the same icon no longer republishes the selection state; paging offset state is local, and page content is reused through Equatable; search results are computed only when the input, module or list changes. Icon file reading and bitmap drawing happen on a separate OperationQueue, the current and adjacent pages are preloaded, and an icon becoming ready only updates its own image view. The cache uses an NSCache eviction threshold of 256 items / 48 MB.
+- A search microbenchmark with optimized compilation, 380 synthetic Chinese and English apps and 5 kinds of queries looped 100 times: the original search took 1345.9 ms and 194.8 ms with a prebuilt index, with matching result counts—about 6.9×. This only measures the search computation and doesn't represent overall frame rate or a drag speedup factor. Continuous paging interaction was verified; the hardware presentation frame rate wasn't measured, and the real feel depends on user trials.
+- This round didn't modify the user's layout, bindings or position configuration: 5 rows, 7 columns, size 48, spacing 5, names hidden, DOCK → APP, pointer screen/near the pointer, Control + Option and mouse button 4 were kept; the content and order hash of the 40 Dock items matched.
 
-## 0.3.1：布局整理与显示位置
+## 0.3.1: Layout cleanup and display position
 
-- `swift test --scratch-path build/swift`：59 项 XCTest 通过；最终 Release 构建和本地签名校验通过。
-- 新增 5 项测试覆盖旧配置保留、新位置选项保存、同名显示器按身份区分、主屏幕与鼠标屏幕选择、断开回退与重连恢复、所有位置在小屏/负坐标显示器中的边界。真实插拔显示器未模拟，断开与重连由核心测试验证。
-- 原生 UI 确认四组控件依次为每页行数、每页列数、图标大小、图标间距；数值框与上下按钮统一 30 点高。大小 52 → 53 → 52 的加减和预览同步正常。短列表可滚动到 128，达到上限时增加按钮禁用；修正首轮的三位数换行后，最终构建中 128 px 完整单行显示。
-- 前两行预览在可用宽度中居中。128 px 导致预览超宽时，实际横向滚动到最右端，最后一列仍可完整查看；恢复 52 后重新居中。
-- 显示屏幕菜单识别 LG ULTRAWIDE、DELL U2412M、AU16T；选择指定 DELL 和屏幕居中，重启后选项保留。通过实际面板窗口坐标核对：DELL 可用区域 (2270, -53, 1050, 1650)，590 × 570 面板居中为 (2500, 487)，上方居中为 (2500, -37)，均符合 16 点边界留白。
-- 主屏幕选项实际落在 LG；可用区域 (0, 30, 2270, 864)，下方居中面板为 (840, 308, 590, 570)，下边缘距可用区域底部 16 点。以上窗口坐标使用 Quartz 坐标系，只读查询，不移动其他应用窗口或改变屏幕排列。
-- 完成后恢复鼠标所在屏幕、靠近鼠标；保留用户当前 5 行、7 列、大小 52、间距 5、隐藏名字、DOCK → APP 顺序、Control + Option 手势和鼠标按钮 4 绑定。40 个 Dock 应用的完整内容及顺序哈希与本轮开始时一致。设置窗口留在面板布局页。
+- `swift test --scratch-path build/swift`: 59 XCTest tests pass; the final Release build and local signature verification pass.
+- Five new tests cover keeping old configurations, saving the new position options, telling apart displays with the same name by identity, choosing the main screen and the pointer's screen, fallback on disconnect and restoring on reconnect, and bounds for every position on small and negative-coordinate displays. Physically plugging and unplugging displays wasn't simulated; disconnect and reconnect are verified by core tests.
+- The native UI confirmed the four control groups in order: rows per page, columns per page, icon size, icon spacing; the number fields and up/down buttons are a uniform 30 points tall. Size 52 → 53 → 52 with plus/minus updated the preview in sync. The short list can scroll to 128, where the increase button is disabled; after fixing the three-digit line wrap from the first pass, 128 px shows fully on a single line in the final build.
+- The two-row preview is centered in the available width. When 128 px made the preview too wide, scrolling horizontally to the far right still showed the last column fully; going back to 52 recentered it.
+- The display screen menu recognized LG ULTRAWIDE, DELL U2412M and AU16T; choosing the specific DELL screen and screen-centered was kept after a restart. Checked against real palette window coordinates: DELL's usable area is (2270, -53, 1050, 1650); the 590 × 570 palette centered is at (2500, 487) and top-centered at (2500, -37), both matching a 16-point edge margin.
+- The main screen option actually landed on the LG; its usable area is (0, 30, 2270, 864), the bottom-centered palette is at (840, 308, 590, 570), and its bottom edge is 16 points from the bottom of the usable area. These window coordinates use the Quartz coordinate system and were queried read-only, without moving other apps' windows or changing the display arrangement.
+- Afterward, the pointer's screen and near the pointer were restored; the user's current 5 rows, 7 columns, size 52, spacing 5, names hidden, DOCK → APP order, Control + Option gesture and mouse button 4 binding were kept. The full content and order hash of the 40 Dock apps matched the start of this round. Settings were left on the Layout page.
 
-## 0.3.0：功能标签、搜索与分页
+## 0.3.0: Feature tabs, search and paging
 
-- `swift test --scratch-path build/swift`：54 项 XCTest 通过；最终 Release 构建及本地签名校验通过。
-- 新增测试覆盖模块 ID 排序/去重/未来 ID 保留、旧配置升级、行数边界、中文及英文文件名搜索、多关键词与空结果、所有应用按原顺序完整分页、拖动方向阈值，以及小屏和负坐标屏幕下完整单元格的边界。
-- 临时 SQLite 数据库验证当前页面与文件夹顺序、排除历史根节点与暂存页、读取前后文件内容不变，以及数据库不存在/不兼容时可退回应用目录。
-- 首轮原生 UI 确认右侧 DOCK / APP 标签、顶部自动聚焦搜索、底部页码。Dock 的 40 个应用仍保持原顺序；输入 chrome 筛选到 3 个名称/文件名/bundle ID 匹配项。
-- App 标签首轮读到 380 项并显示 10 页；从图标上向左拖动，页码从 1 到 2，面板保持显示且未打开拖动起点的应用。
-- 首轮发现历史 Launchpad 页面混入与名称退回英文，已修正为当前 ROOTPAGE 子树及 Launchpad 名称；对应核心测试通过，修正后完成重新打包。
-- 最终构建原生 UI 复核通过：将 APP 上移保存，重启后默认打开 APP；邮件、通讯录、日历、计算器等中文名称正确。输入不存在的名称显示空结果；搜索 calculator 找到“计算器”，按 Return 成功启动，并通过实际窗口和进程确认。测试后退出计算器，恢复原有运行状态。
-- 每页行数实际从 6 改为 2，7 列对应每页 14 个；APP 的 380 项变为 28 页，DOCK 的 40 项变为 3 页，最后一页 12 项且下一页按钮禁用。从图标上向左拖动依次到第 2、3 页，向右拖动返回第 2 页，均未误启动应用。
-- 在第 2 页搜索 Safari，结果包含其他页面中的匹配项并回到第 1 页。Esc 关闭后再次预览，搜索清空、回到第 1 页，并按设置打开 APP 默认标签。
-- 检查完成后通过设置恢复 6 行及 DOCK → APP 顺序，再次打开确认默认 DOCK、搜索为空、40 项单页显示。最终配置为 7 列 × 6 行；读取持久化文件确认保存成功。
-- 读取配置确认原 7 列、图标 52、间距 5、隐藏名字、Control + Option 手势及鼠标按钮 4 的额外绑定保留；40 个 Dock 应用的完整内容与顺序哈希一致。
-- 全局手势和真实跨屏/全屏场景仍需实机试用；本轮未修改显示器排列或系统 Dock。
+- `swift test --scratch-path build/swift`: 54 XCTest tests pass; the final Release build and local signature verification pass.
+- New tests cover module ID ordering, deduplication and keeping future IDs, old configuration upgrades, row bounds, Chinese and English file name search, multiple keywords and empty results, complete paging of all apps in their original order, the drag direction threshold, and whole-cell bounds on small and negative-coordinate screens.
+- A temporary SQLite database verified the current page and folder order, the exclusion of historical root nodes and holding pages, file contents unchanged before and after reading, and falling back to the application folders when the database is missing or incompatible.
+- The first native UI pass confirmed the DOCK / APP tabs on the right, the auto-focused search at the top and the page indicator at the bottom. The Dock's 40 apps kept their original order; typing chrome filtered to 3 matches by name/file name/bundle ID.
+- The App tab first read 380 items over 10 pages; dragging left from an icon moved the page indicator from 1 to 2, the palette stayed visible, and the app under the drag start didn't open.
+- The first pass found historical Launchpad pages mixed in and names falling back to English; this was fixed to use the current ROOTPAGE subtree and Launchpad names, the matching core tests pass, and the app was repackaged after the fix.
+- The final build's native UI recheck passed: after moving APP up and saving, APP opened by default after a restart; Chinese names such as Mail (邮件), Contacts (通讯录), Calendar (日历) and Calculator (计算器) were correct. Typing a nonexistent name showed empty results; searching calculator found "Calculator", and Return launched it, confirmed through its real window and process. After testing, Calculator was quit to restore the original running state.
+- Rows per page were actually changed from 6 to 2; 7 columns gives 14 per page; APP's 380 items became 28 pages and DOCK's 40 items 3 pages, with 12 on the last page and the next-page button disabled. Dragging left from an icon went to pages 2 and 3 in turn, and dragging right returned to page 2, without launching any app by mistake.
+- Searching Safari on page 2 included matches from other pages and returned to page 1. After closing with Esc and previewing again, the search was cleared, back on page 1, and the default APP tab opened as set.
+- After the checks, Settings restored 6 rows and the DOCK → APP order; opening again confirmed the default DOCK, an empty search and all 40 items on one page. The final configuration was 7 columns × 6 rows; reading the persisted file confirmed it was saved.
+- Reading the configuration confirmed that the original 7 columns, icon 52, spacing 5, names hidden, Control + Option gesture and the extra mouse button 4 binding were kept; the full content and order hash of the 40 Dock apps matched.
+- The global gesture and real cross-screen/full-screen scenarios still need trials on the real machine; this round didn't modify the display arrangement or the system Dock.
 
-## 0.2.2：短滚动列表与加减按钮
+## 0.2.2: Short scrolling list and plus/minus buttons
 
-- 数字控件改为固定 224 点高的滚动列表（每行 28 点）和独立原生 Stepper。范围沿用 0.2.1，不修改配置结构。
-- 原生 UI 实测图标大小 48 → 49 → 48，预览和数字同步；间距 0 时点击向下按钮保持 0。
-- 最终列表打开后定位当前数值；点击 48 后值更新且弹层关闭。通过列表 Scroll Down 动作确认向下滚动，滚动条可到达包含 128 的末端。
-- 最后检查时用户已操作列表位置，停止自动点击；读取配置仍为测试前的 5 列、48、0、隐藏名字。40 个应用及完整顺序哈希保留，呼出配置保留。
-- `swift test --scratch-path build/swift`：45 项 XCTest 通过；Release 构建及本地签名校验通过。
+- The number controls became a fixed 224-point-tall scrolling list (28 points per row) and a separate native Stepper. The ranges follow 0.2.1, and the configuration structure didn't change.
+- Native UI test: icon size 48 → 49 → 48, with the preview and number in sync; at spacing 0, clicking the down button stays at 0.
+- In the final version the list scrolls to the current value when opened; clicking 48 updated the value and closed the popover. A Scroll Down action on the list confirmed it scrolls down, and the scroll bar can reach the end that contains 128.
+- During the final check the user had moved the list position themselves, so automatic clicking stopped; the configuration still read 5 columns, 48, 0 and names hidden, as before testing. The 40 apps and the full order hash were kept, and so was the activation configuration.
+- `swift test --scratch-path build/swift`: 45 XCTest tests pass; the Release build and local signature verification pass.
 
-## 0.2.1：图标排列设置
+## 0.2.1: Icon arrangement settings
 
-- `swift test --scratch-path build/swift`：45 项 XCTest 通过；Release 构建和本地签名校验通过。
-- 新增测试覆盖大小与间距改变面板尺寸、隐藏名字后的紧凑布局、最大/最小外观组合在小屏负坐标下的边界、0.2.0 配置升级、新字段保存及非法值保护；原列数测试扩展到 1～40。
-- 原生 UI 检查三个数字下拉菜单：1～40 列、大小 16～128、间距 0～80。实际选择 40 / 128 / 80，关闭名字并打开启动面板；图标保持尺寸、运行标记保留、窗口保持在屏幕内。
-- 通过面板横向滚动条移至末端，确认最后一组应用可见。普通六列布局显示完整 40 项，预览显示前两行，设置行和名字开关完整可见。
-- UI 检查结束后恢复测试前的 6 列及原有外观（46 / 8 / 显示名字），退出重启确认保存。Control + Option + 晃动鼠标、点击打开、额外按键关闭均保留；40 个应用的完整内容与顺序哈希和测试前一致。
-- 本次未调整呼出监听；0.2.0 记录的实体按键、全屏和跨屏验证限制仍适用。
+- `swift test --scratch-path build/swift`: 45 XCTest tests pass; the Release build and local signature verification pass.
+- New tests cover size and spacing changing the palette size, the compact layout with names hidden, bounds for the largest/smallest appearance combinations on small negative-coordinate screens, 0.2.0 configuration upgrades, saving the new fields and guarding against invalid values; the original column count test was extended to 1–40.
+- The native UI check covered the three number drop-down menus: 1–40 columns, size 16–128, spacing 0–80. Actually choosing 40 / 128 / 80, turning names off and opening the launcher palette: the icons kept their size, running markers were kept, and the window stayed within the screen.
+- Moving the palette's horizontal scroll bar to the end confirmed the last group of apps was visible. A normal six-column layout showed all 40 items, the preview showed the first two rows, and the settings rows and names switch were fully visible.
+- After the UI check, the pre-test 6 columns and the original appearance (46 / 8 / names shown) were restored, and quitting and relaunching confirmed they were saved. Control + Option + pointer movement, click to open and the extra button being off were all kept; the full content and order hash of the 40 apps matched the pre-test state.
+- This round didn't change activation listening; the physical key, full-screen and cross-screen validation limits recorded for 0.2.0 still apply.
 
-## 0.2.0：录入快捷键与设备按键
+## 0.2.0: Recording shortcuts and device buttons
 
-- `swift test --scratch-path build/swift`：40 项 XCTest 通过；Release 构建和本地签名校验通过。
-- 新增 13 项测试覆盖默认不注册空格、旧预设/任意组合/普通快捷键迁移、两条绑定共存、键盘和设备绑定保存、精确修饰键匹配、前后按钮信号区分、五种鼠标动作、取消/重新按键，以及触发按钮松开事件的配对拦截。
-- 原生 UI 确认两个预设、“自定义”的快捷键录入与五种鼠标动作、独立设备按键开关、绑定清除和打开方式说明。
-- 实际录入 Control + Option + K 并保存；重启后保留该组合与“无鼠标动作”。原 40 个应用、顺序及 8 列设置保留。
-- 在设备录入区域实际中击，识别为“鼠标中键”；保存后显示辅助功能权限状态。再次录入 Control + Option + J 后按 Esc，原中键绑定保留。
-- 完成检查后清除临时键盘和中键绑定，关闭额外按键，恢复原有 Control + Option + 晃动鼠标、点击打开、8 列。
-- 全局键盘快捷键尚未完成真实硬件验证。CUA 的按键操作可到达本应用录入框及搜索框，但未触发 Carbon 全局快捷键；已改用事件分发器注册/接收，并检查注册失败提示。已请求用户实际按键确认，尚无反馈，不能把录入成功等同于全局触发验证成功。
-- 未代用户授予辅助功能权限；因此没有在本机验证 CGEventTap 接管点击后的完整呼出流程。实体 MX Master 2S 侧键、驱动映射、全屏与跨屏仍需实机试用。鼠标按钮录入和核心匹配验证不代表全部硬件兼容。
+- `swift test --scratch-path build/swift`: 40 XCTest tests pass; the Release build and local signature verification pass.
+- Thirteen new tests cover not registering Space by default; migrating old presets, arbitrary combinations and regular shortcuts; two bindings coexisting; saving keyboard and device bindings; exact modifier matching; telling forward/back button signals apart; the five mouse actions; cancel/press again; and paired interception of the trigger button's release event.
+- The native UI confirmed the two presets, shortcut recording and the five mouse actions under "Custom", the separate device button switch, clearing bindings and the open mode description.
+- Actually recorded Control + Option + K and saved it; after a restart, the combination and "No mouse action" were kept. The original 40 apps, their order and the 8-column setting were kept.
+- An actual middle click in the device recording area was recognized as "Mouse middle button"; after saving, the Accessibility permission status was shown. Recording Control + Option + J again and pressing Esc kept the original middle-button binding.
+- After the checks, the temporary keyboard and middle-button bindings were cleared, the extra button was turned off, and the original Control + Option + pointer movement, click to open and 8 columns were restored.
+- Global keyboard shortcuts haven't been verified with real hardware yet. CUA's key actions reach this app's recording field and search field, but didn't trigger the Carbon global shortcut; registration and receiving now go through the event dispatcher, and the registration-failure hint was checked. The user was asked to confirm with real key presses and hasn't given feedback yet, so a successful recording can't be treated as a successful global trigger.
+- The Accessibility permission wasn't granted on the user's behalf, so the full summon flow after CGEventTap takes over clicks wasn't verified on this Mac. The side buttons of a physical MX Master 2S, driver mapping, full screen and cross-screen still need trials on the real machine. Mouse button recording and core matching validation don't mean all hardware is compatible.
 
-## 0.1.2：可选手势组合与面板列数
+## 0.1.2: Selectable gesture combinations and palette columns
 
-- `swift test --scratch-path build/swift`：27 项 XCTest 全部通过；Release 构建与本机签名校验通过。
-- 新增覆盖 Control + Option 与其他组合的区分、三键/四键组合、所有 11 种手势与 3～8 列设置的保存、不同列数的行数与宽度、方向键导航、屏幕边界、异常列数保护，以及 0.1.0/0.1.1 配置迁移。
-- 原生设置中检查完整键名菜单，实际选中 Control + Option；默认点击打开及普通快捷键关闭保留。
-- 新增“面板布局”页与前两行图标预览；实际检查 3 列和 8 列启动面板，宽度、行数与滚动正常，设置入口与底部提示可见。
-- 退出并重新启动后，应用页显示此前保存的 3 列。随后用户操作改为 8 列，停止自动界面操作，保留现场。最终读取配置为 Control + Option、8 列、点击打开；原 40 个应用的完整内容与顺序哈希一致。
-- 全局按住修饰键并移动鼠标仍未由自动 UI 工具完成端到端验证；核心手势测试通过，真实全屏、多屏手感待用户试用。
+- `swift test --scratch-path build/swift`: all 27 XCTest tests pass; the Release build and local signature verification pass.
+- New coverage: telling Control + Option apart from other combinations, three-key and four-key combinations, saving all 11 gestures and the 3–8 column settings, row count and width for different column counts, arrow-key navigation, screen bounds, guarding against invalid column counts, and migrating 0.1.0/0.1.1 configurations.
+- Native Settings: checked the full key-name menu and actually selected Control + Option; the default click to open and the regular shortcut being off were kept.
+- Added the "Layout" page and the two-row icon preview; actually checked the 3-column and 8-column launcher palettes: width, row count and scrolling were normal, and the settings entry and bottom hints were visible.
+- After quitting and relaunching, the Apps page showed the previously saved 3 columns. The user then changed it to 8 columns, so automatic UI actions stopped and the state was left as it was. The final configuration read Control + Option, 8 columns and click to open; the full content and order hash of the original 40 apps matched.
+- Holding the modifiers globally while moving the mouse still hasn't been verified end to end by the automated UI tool; the core gesture tests pass, and the real full-screen and multi-screen feel awaits user trials.
 
-## 0.1.1：点击打开模式
+## 0.1.1: Click-to-open mode
 
-- `swift test --scratch-path build/swift`：18 项 XCTest 全部通过。
-- 新增覆盖点击模式松键后保留面板（包含已高亮应用的情况）、原松键模式、0.1.0 配置缺少新字段时的默认值和原设置保留；两种模式均验证保存与读取。
-- Release 构建和本地签名校验通过，应用包版本更新为 0.1.1。
-- 实际打开新版设置，“组合键与鼠标 → 打开方式”默认为“点击打开”；切换到“松键打开”后说明同步更新，再切回“点击打开”。
-- 检查本地配置确认模式保存为 click、组合键仍为 commandOption、普通快捷键仍关闭，原 40 个应用保留。
-- 全局手势真实按住/移动的自动 UI 测试限制与 0.1.0 相同；本次松键行为由核心测试验证，设置切换由原生 UI 验证。
+- `swift test --scratch-path build/swift`: all 18 XCTest tests pass.
+- New coverage: click mode keeping the palette open after the keys are released (including with an app highlighted), the original release mode, defaults when a 0.1.0 configuration lacks the new field while keeping the original settings; saving and reading are verified for both modes.
+- The Release build and local signature verification pass, and the app bundle version is updated to 0.1.1.
+- Actually opened the new version's Settings: "Key combination & mouse → Open mode" (组合键与鼠标 → 打开方式) defaults to "Click to open"; after switching to "Release to open" the description updated, and it was then switched back to "Click to open".
+- Checking the local configuration confirmed the mode was saved as click, the combination was still commandOption, the regular shortcut was still off, and the original 40 apps were kept.
+- Automated UI testing of really holding and moving for the global gesture has the same limits as 0.1.0; this time the release behavior is verified by core tests, and the settings switch by the native UI.
 
 ## 0.1.0
 
-日期：2026-09-10。
+Date: 2026-09-10.
 
-## 环境与产物
+## Environment and output
 
-- 本机 macOS 26.6.2，Apple Silicon，Swift 6.3.3 / Xcode。
-- `./scripts/build.sh` Release 构建成功，无第三方依赖。
-- `build/DockPalette.app` 约 1.8 MB，arm64，Mach-O 最低系统版本为 macOS 13.0。
-- `codesign --verify --deep --strict --verbose=2` 通过。本地 ad-hoc 签名，未公证。
-- `git diff --cached --check` 通过。
+- This Mac: macOS 26.6.2, Apple Silicon, Swift 6.3.3 / Xcode.
+- `./scripts/build.sh` Release build succeeded, with no third-party dependencies.
+- `build/DockPalette.app` is about 1.8 MB, arm64, with a Mach-O minimum system version of macOS 13.0.
+- `codesign --verify --deep --strict --verbose=2` passes. Local ad-hoc signature, not notarized.
+- `git diff --cached --check` passes.
 
-## 自动测试
+## Automated tests
 
-`swift test --scratch-path build/swift`：15 项 XCTest 全部通过。
+`swift test --scratch-path build/swift`: all 15 XCTest tests pass.
 
-- Dock 导入 5 项：保持顺序、空格和中文 URL、忽略非应用项目、排除远程 file URL、去重、保留失效应用位置、区分空列表与损坏偏好。
-- 布局 4 项：20→30 个应用固定列宽与位置规律；不同屏幕边角和负坐标；小屏约束；键盘导航及不足一整行的边界。
-- 手势 3 项：只按键不打开；移动触发一次、松键完成一次；Esc 取消后不误启动且需要重新按键。
-- 配置 3 项：默认不注册 Option+空格；独立顺序与偏好保存；损坏配置读取失败时原文件不变。
+- Dock import, 5 tests: keeping order, spaces and Chinese URLs, ignoring non-app items, excluding remote file URLs, deduplication, keeping the position of invalid apps, telling an empty list apart from corrupt preferences.
+- Layout, 4 tests: fixed column width and position pattern for 20→30 apps; different screen corners and negative coordinates; small-screen constraints; keyboard navigation and the edge of a partial row.
+- Gesture, 3 tests: keys alone don't open the palette; movement triggers once and releasing completes once; after Esc cancels, nothing is launched by mistake and the keys have to be pressed again.
+- Configuration, 3 tests: Option+Space isn't registered by default; the independent order and preferences are saved; when reading a corrupt configuration fails, the original file is unchanged.
 
-## 本机界面检查
+## Local UI check
 
-- 首次启动设置窗口正常；读取本机 Dock 的 39 个固定应用，加上访达，共 40 项。
-- 设置显示普通快捷键关闭、组合键手势开启、组合为 Option + Command、Dock 同步关闭。
-- 面板显示真实应用图标、五列网格、运行指示、设置入口和操作提示；40 项在较短屏幕中通过滚动浏览。
-- 从面板点击计算器成功启动，进程检查确认；面板随后收起。
-- 面板接收 Esc 并关闭。
-- Release 版本启动正常；标准菜单中的退出命令已验证，重新启动后列表与设置保留。
-- 已修正再次呼出时保留旧滚动位置的问题，使每次从顶部开始；仅键盘选择触发自动滚动，鼠标悬停不主动滚动列表。
+- On first launch the Settings window was normal; it read the 39 pinned apps of the local Dock, plus Finder, 40 items in total.
+- Settings showed the regular shortcut off, the key combination gesture on, the combination set to Option + Command, and Dock sync off.
+- The palette showed real app icons, a five-column grid, running indicators, the settings entry and operation hints; on a shorter screen the 40 items could be browsed by scrolling.
+- Clicking Calculator in the palette launched it, confirmed by a process check; the palette then closed.
+- The palette received Esc and closed.
+- The Release version launched normally; the Quit command in the standard menu was verified, and the list and settings were kept after relaunching.
+- Fixed the palette keeping its old scroll position when summoned again, so it now starts from the top every time; only keyboard selection triggers automatic scrolling, and hovering the mouse doesn't scroll the list.
 
-## 尚需实际试用
+## Still needs real-world trials
 
-自动 UI 控制工具没有跨动作保持修饰键并移动鼠标的接口，因此没有用该工具完成真实全局 Option+Command 手势的端到端验证。手势状态机已通过自动测试，已请用户在运行中的应用中试用。
+The automated UI control tool has no way to hold modifier keys across actions while moving the mouse, so it didn't complete an end-to-end validation of the real global Option+Command gesture. The gesture state machine passes the automated tests, and the user has been asked to try it in the running app.
 
-其他应用全屏、上下多屏的实际切换、不同缩放比例，以及拖动排序的手感还需实机试用确认。当前多屏布局验证使用合成屏幕几何数据，不能替代这些场景的真实操作。未更改用户显示器排列或原生 Dock 设置。
+Full-screen apps, real switching across stacked multiple screens, different scaling factors and the feel of drag reordering still need confirmation on the real machine. The current multi-screen layout validation uses synthetic screen geometry and can't replace real use in these scenarios. The user's display arrangement and native Dock settings weren't changed.
