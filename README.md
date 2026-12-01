@@ -2,8 +2,6 @@
 
 A native macOS launcher palette. By default, hold **Option + Command** and move the pointer to summon it; the palette stays open after you release the keys, and you **click an icon to open it**. Settings can switch to release-to-open instead, where you release the keys over the selected icon. Option + Space is not registered by default.
 
-> 中文简介：DockPalette 是原生 macOS 快捷启动面板，按住 Option + Command 并移动鼠标呼出，点击图标打开应用。应用界面目前为简体中文。
-
 The app's interface is currently in Simplified Chinese; the setting names in this README are English translations.
 
 ## Features
